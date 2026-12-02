@@ -394,6 +394,17 @@ def _append_latest_refresh_metadata(
     return pd.concat([pd.DataFrame(metadata).copy(), pd.DataFrame([latest_row])], ignore_index=True)
 
 
+def _require_usable_ranking_metrics(frame: pd.DataFrame, *, source_name: str) -> None:
+    normalized = pd.DataFrame(frame)
+    for column in ("mega_rank", "source_weight", "weight", "source_market_value", "market_value"):
+        if column not in normalized.columns:
+            continue
+        numeric = pd.to_numeric(normalized[column], errors="coerce")
+        if bool((numeric.gt(0) & numeric.ne(float("inf"))).any()):
+            return
+    raise ValueError(f"{source_name} missing usable ranking metrics")
+
+
 def _resolve_latest_holdings_snapshot(
     *,
     universe_start: str,
@@ -407,8 +418,18 @@ def _resolve_latest_holdings_snapshot(
             requested_date,
             max_lookback_days=max_lookback_days,
         )
+        _require_usable_ranking_metrics(record["snapshot"], source_name="latest holdings snapshot")
     except Exception as exc:
         as_of_date, snapshot = download_companies_marketcap_iwb_holdings_snapshot()
+        if pd.Timestamp(as_of_date).tz_localize(None).normalize() > pd.Timestamp(requested_date).normalize():
+            raise ValueError(
+                f"companies_marketcap latest holdings snapshot date {pd.Timestamp(as_of_date):%Y-%m-%d} "
+                f"exceeds requested_date {pd.Timestamp(requested_date):%Y-%m-%d}"
+            )
+        _require_usable_ranking_metrics(
+            snapshot,
+            source_name="companies_marketcap latest holdings snapshot",
+        )
         return {
             "requested_date": requested_date,
             "as_of_date": as_of_date,
@@ -463,6 +484,11 @@ def prepare_russell_1000_input_data(
             max_lookback_days=max_lookback_days,
         )
         for as_of_date, snapshot in snapshot_tables:
+            _require_usable_ranking_metrics(
+                snapshot,
+                source_name=f"holdings snapshot {pd.Timestamp(as_of_date):%Y-%m-%d}",
+            )
+        for as_of_date, snapshot in snapshot_tables:
             write_table(snapshot, snapshot_dir / f"r1000_{pd.Timestamp(as_of_date):%Y-%m-%d}.csv")
         write_table(metadata, metadata_output_path)
         _latest_snapshot_date, latest_snapshot = max(
@@ -491,6 +517,7 @@ def prepare_russell_1000_input_data(
             )
             latest_snapshot_date = pd.Timestamp(latest_record["as_of_date"]).normalize()
             latest_snapshot = pd.DataFrame(latest_record["snapshot"]).copy()
+            _require_usable_ranking_metrics(latest_snapshot, source_name="latest holdings snapshot")
             universe_history = _advance_existing_universe_history(
                 existing_inputs["universe_history"],
                 snapshot_date=latest_snapshot_date,
@@ -534,6 +561,10 @@ def prepare_russell_1000_input_data(
             universe_history = existing_inputs["universe_history"]
             metadata = existing_inputs["metadata"]
             latest_snapshot = existing_inputs["latest_snapshot"]
+            _require_usable_ranking_metrics(
+                latest_snapshot,
+                source_name="existing latest holdings snapshot",
+            )
             write_table(universe_history, universe_history_path)
             write_table(metadata, metadata_output_path)
             write_table(latest_snapshot, latest_snapshot_output_path)

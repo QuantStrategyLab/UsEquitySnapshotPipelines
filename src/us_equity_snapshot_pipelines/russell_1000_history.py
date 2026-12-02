@@ -396,6 +396,27 @@ def _blackrock_data_point_values(data_points: dict, name: str) -> list:
     return []
 
 
+def _first_blackrock_data_point_values(data_points: dict, *names: str) -> list:
+    fallback: list = []
+    for name in names:
+        values = _blackrock_data_point_values(data_points, name)
+        if not values:
+            continue
+        if not fallback:
+            fallback = values
+        if any(pd.notna(value) for value in values):
+            return values
+    return fallback
+
+
+def _has_positive_finite_metric(frame: pd.DataFrame, column: str) -> bool:
+    if column not in frame.columns:
+        return False
+    numeric = pd.to_numeric(frame[column], errors="coerce")
+    finite = numeric.notna() & numeric.ne(float("inf")) & numeric.ne(float("-inf"))
+    return bool((numeric.gt(0) & finite).any())
+
+
 def _value_at(values: list, index: int):
     return values[index] if index < len(values) else ""
 
@@ -430,9 +451,9 @@ def parse_blackrock_product_data_holdings_snapshot(
     issue_names = _blackrock_data_point_values(data_points, "issueName")
     sectors = _blackrock_data_point_values(data_points, "sectorName")
     asset_classes = _blackrock_data_point_values(data_points, "assetClass")
-    market_values = _blackrock_data_point_values(data_points, "marketValue")
-    weights = _blackrock_data_point_values(data_points, "holdingPercent")
-    notional_values = _blackrock_data_point_values(data_points, "notionalValue")
+    market_values = _first_blackrock_data_point_values(data_points, "marketValue", "ceMarketValue")
+    weights = _first_blackrock_data_point_values(data_points, "holdingPercent", "marketWeight", "notionalWeight")
+    notional_values = _first_blackrock_data_point_values(data_points, "notionalValue", "ceNotionalValue")
     shares = _blackrock_data_point_values(data_points, "unitsHeld")
     cusips = _blackrock_data_point_values(data_points, "cusip")
     isins = _blackrock_data_point_values(data_points, "isin")
@@ -468,6 +489,25 @@ def parse_blackrock_product_data_holdings_snapshot(
     snapshot = _finalize_ishares_holdings_snapshot_frame(frame)
     if snapshot.empty:
         raise ValueError("BlackRock product data holdings snapshot was empty after normalization")
+    if not _has_positive_finite_metric(snapshot, "market_value") and {"shares", "price"} <= set(snapshot.columns):
+        shares = pd.to_numeric(snapshot["shares"], errors="coerce")
+        prices = pd.to_numeric(snapshot["price"], errors="coerce")
+        derivable = (
+            shares.notna()
+            & prices.notna()
+            & shares.gt(0)
+            & prices.gt(0)
+            & shares.ne(float("inf"))
+            & prices.ne(float("inf"))
+        )
+        if bool(derivable.any()):
+            snapshot.loc[derivable, "market_value"] = shares.loc[derivable] * prices.loc[derivable]
+    if not _has_positive_finite_metric(snapshot, "weight") and not _has_positive_finite_metric(
+        snapshot, "market_value"
+    ):
+        raise ValueError(
+            "BlackRock product data holdings payload missing usable ranking metrics (weight or market_value)"
+        )
     return as_of_date, snapshot
 
 
