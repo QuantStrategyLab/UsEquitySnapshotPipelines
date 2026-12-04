@@ -3,8 +3,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import yaml
-
 
 WORKFLOW_DIR = Path(".github/workflows")
 TARGET_WORKFLOW = WORKFLOW_DIR / "publish-strategy-plugins.yml"
@@ -17,6 +15,7 @@ HARDCODED_CLOUD_FALLBACK = re.compile(
     r"\b(?:GCP_PROJECT_ID|GCP_WORKLOAD_IDENTITY[A-Z0-9_]*|GCS_[A-Z0-9_]*)\s*\|\|\s*['\"]",
     re.DOTALL,
 )
+PROJECT_ID_YAML_KEY = re.compile(r"^(\s*)GCP_PROJECT_ID\s*:\s*(.*)$")
 
 
 def _workflow_files() -> list[Path]:
@@ -25,27 +24,65 @@ def _workflow_files() -> list[Path]:
     return files
 
 
-def _iter_env_entries(node: object, path: str = "") -> list[tuple[str, str]]:
+def _strip_yaml_quotes(value: str) -> str:
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+        return value[1:-1].strip()
+    return value
+
+
+def _iter_env_entries(text: str) -> list[tuple[str, str]]:
+    """Extract GCP_PROJECT_ID YAML mappings (single-line and multiline) without PyYAML."""
+    lines = text.splitlines()
     found: list[tuple[str, str]] = []
-    if isinstance(node, dict):
-        for key, value in node.items():
-            key_str = str(key)
-            next_path = f"{path}.{key_str}" if path else key_str
-            if key_str == "env" and isinstance(value, dict):
-                for env_key, env_val in value.items():
-                    if str(env_key) == "GCP_PROJECT_ID":
-                        found.append((f"{next_path}.GCP_PROJECT_ID", str(env_val or "").strip()))
-            else:
-                found.extend(_iter_env_entries(value, next_path))
-    elif isinstance(node, list):
-        for idx, item in enumerate(node):
-            found.extend(_iter_env_entries(item, f"{path}[{idx}]"))
+    idx = 0
+    while idx < len(lines):
+        line = lines[idx]
+        stripped = line.lstrip()
+        if stripped.startswith("#"):
+            idx += 1
+            continue
+        match = PROJECT_ID_YAML_KEY.match(line)
+        if not match:
+            idx += 1
+            continue
+        key_indent = len(match.group(1))
+        raw_val = match.group(2).strip()
+        start_line = idx + 1
+        if raw_val in ("", ">", ">-", "|", "|-"):
+            parts: list[str] = []
+            idx += 1
+            while idx < len(lines):
+                nxt = lines[idx]
+                if not nxt.strip():
+                    idx += 1
+                    continue
+                nxt_indent = len(nxt) - len(nxt.lstrip())
+                if nxt_indent <= key_indent:
+                    break
+                parts.append(nxt.strip())
+                idx += 1
+            val = " ".join(parts)
+        else:
+            parts = [raw_val]
+            idx += 1
+            # Join continuation lines indented deeper than the key (e.g. multiline expressions)
+            while idx < len(lines):
+                nxt = lines[idx]
+                if not nxt.strip() or nxt.lstrip().startswith("#"):
+                    break
+                nxt_indent = len(nxt) - len(nxt.lstrip())
+                if nxt_indent <= key_indent:
+                    break
+                parts.append(nxt.strip())
+                idx += 1
+            val = " ".join(parts)
+        found.append((f"line {start_line}", _strip_yaml_quotes(val)))
     return found
 
 
 def test_publish_strategy_plugins_uses_repository_variable_fallback() -> None:
-    parsed = yaml.safe_load(TARGET_WORKFLOW.read_text(encoding="utf-8"))
-    entries = _iter_env_entries(parsed)
+    entries = _iter_env_entries(TARGET_WORKFLOW.read_text(encoding="utf-8"))
     assert len(entries) >= 5
     bad = [loc for loc, expr in entries if expr != PROJECT_ID_EXPRESSION]
     assert not bad, (
@@ -73,8 +110,7 @@ def test_workflows_have_no_hardcoded_cloud_fallback_literals() -> None:
         text = path.read_text(encoding="utf-8")
         if HARDCODED_CLOUD_FALLBACK.search(text):
             fallback_violations.append(path.name)
-        parsed = yaml.safe_load(text)
-        for loc, expr in _iter_env_entries(parsed):
+        for loc, expr in _iter_env_entries(text):
             if HARDCODED_CLOUD_FALLBACK.search(expr):
                 fallback_violations.append(f"{path.name}:{loc}")
             if not ALLOWED_PROJECT_ID_EXPRESSION.fullmatch(expr):
