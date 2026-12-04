@@ -121,7 +121,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || 'interactivebrokersquant' }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID }}
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ secrets.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
       EXECUTE_PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.execute_publish }}
@@ -184,6 +184,10 @@ jobs:
           needed=false
           if [ "${EXECUTE_PUBLISH}" = "true" ] && [ -n "${GCS_PREFIX:-}" ]; then
             needed=true
+          fi
+          if [ "${needed}" = "true" ] && [ -z "${GCP_PROJECT_ID:-}" ]; then
+            echo "GCP_PROJECT_ID must be configured via secrets.GCP_PROJECT_ID or vars.GCP_PROJECT_ID before Google Cloud publishing." >&2
+            exit 1
           fi
           echo "needed=${needed}" >> "$GITHUB_OUTPUT"
 
@@ -450,7 +454,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || 'interactivebrokersquant' }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID }}
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ secrets.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
       EXECUTE_PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.execute_publish }}
@@ -531,6 +535,10 @@ jobs:
           if [ "${EXECUTE_PUBLISH}" = "true" ] && [ -n "${STRATEGY_PLUGIN_ALERT_STATE_GCS_URI:-}" ]; then
             needed=true
           fi
+          if [ "${needed}" = "true" ] && [ -z "${GCP_PROJECT_ID:-}" ]; then
+            echo "GCP_PROJECT_ID must be configured via secrets.GCP_PROJECT_ID or vars.GCP_PROJECT_ID before Google Cloud publishing." >&2
+            exit 1
+          fi
           echo "needed=${needed}" >> "$GITHUB_OUTPUT"
 
       - name: Authenticate to Google Cloud
@@ -594,7 +602,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || 'interactivebrokersquant' }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID }}
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ secrets.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
       EXECUTE_PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.execute_publish }}
@@ -683,6 +691,10 @@ jobs:
           needed=false
           if [ "${EXECUTE_PUBLISH}" = "true" ] && [ -n "${GCS_PREFIX:-}" ]; then
             needed=true
+          fi
+          if [ "${needed}" = "true" ] && [ -z "${GCP_PROJECT_ID:-}" ]; then
+            echo "GCP_PROJECT_ID must be configured via secrets.GCP_PROJECT_ID or vars.GCP_PROJECT_ID before Google Cloud publishing." >&2
+            exit 1
           fi
           echo "needed=${needed}" >> "$GITHUB_OUTPUT"
 
@@ -958,7 +970,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || 'interactivebrokersquant' }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID }}
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ secrets.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
       EXECUTE_PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.execute_publish }}
@@ -1004,6 +1016,10 @@ jobs:
           needed=false
           if [ "${EXECUTE_PUBLISH}" = "true" ] && [ -n "${GCS_PREFIX:-}" ]; then
             needed=true
+          fi
+          if [ "${needed}" = "true" ] && [ -z "${GCP_PROJECT_ID:-}" ]; then
+            echo "GCP_PROJECT_ID must be configured via secrets.GCP_PROJECT_ID or vars.GCP_PROJECT_ID before Google Cloud publishing." >&2
+            exit 1
           fi
           echo "needed=${needed}" >> "$GITHUB_OUTPUT"
 
@@ -1178,7 +1194,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || 'interactivebrokersquant' }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID }}
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ secrets.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
       EXECUTE_PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.execute_publish }}
@@ -1226,6 +1242,10 @@ jobs:
           needed=false
           if [ "${EXECUTE_PUBLISH}" = "true" ] && [ -n "${GCS_PREFIX:-}" ]; then
             needed=true
+          fi
+          if [ "${needed}" = "true" ] && [ -z "${GCP_PROJECT_ID:-}" ]; then
+            echo "GCP_PROJECT_ID must be configured via secrets.GCP_PROJECT_ID or vars.GCP_PROJECT_ID before Google Cloud publishing." >&2
+            exit 1
           fi
           echo "needed=${needed}" >> "$GITHUB_OUTPUT"
 
