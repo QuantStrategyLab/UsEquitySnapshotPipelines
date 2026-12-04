@@ -1,0 +1,14 @@
+[importlinter]
+root_package = us_equity_snapshot_pipelines
+
+[importlinter:contract:core_no_cli]
+name = Core contracts, artifacts, pipelines, research, and lifecycle must not import CLI
+type = forbidden
+source_modules =
+    us_equity_snapshot_pipelines.contracts
+    us_equity_snapshot_pipelines.artifacts
+    us_equity_snapshot_pipelines.pipelines
+    us_equity_snapshot_pipelines.research
+    us_equity_snapshot_pipelines.lifecycle
+forbidden_modules =
+    us_equity_snapshot_pipelines.cli
