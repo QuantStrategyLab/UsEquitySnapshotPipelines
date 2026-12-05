@@ -53,6 +53,9 @@ on:
         required: false
         type: string
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref_name }}
   cancel-in-progress: false
@@ -118,18 +121,18 @@ jobs:
       contents: read
       id-token: write
     env:
-      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'interactivebrokersquant' }}
-      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-      GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ vars.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ secrets.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
       EXECUTE_PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.execute_publish }}
       PRICE_START: ${{ inputs.price_start || '2010-01-01' }}
       PRICE_END: ${{ inputs.price_end }}
       INPUT_MARKET_REGIME_GCS_PREFIX: ${{ inputs.market_regime_gcs_prefix }}
       INPUT_MARKET_REGIME_SOXL_GCS_PREFIX: ${{ inputs.market_regime_soxl_gcs_prefix }}
       INPUT_MARKET_REGIME_SOXL_STRATEGY_GCS_PREFIX: ${{ inputs.market_regime_soxl_strategy_gcs_prefix }}
-      MARKET_REGIME_TQQQ_GCS_PREFIX: ${{ vars.MARKET_REGIME_CONTROL_GCS_PREFIX }}
-      MARKET_REGIME_SOXL_GCS_PREFIX: ${{ vars.MARKET_REGIME_CONTROL_SOXL_GCS_PREFIX }}
-      MARKET_REGIME_SOXL_STRATEGY_GCS_PREFIX: ${{ vars.MARKET_REGIME_CONTROL_SOXL_STRATEGY_GCS_PREFIX }}
+      MARKET_REGIME_TQQQ_GCS_PREFIX: ${{ secrets.MARKET_REGIME_CONTROL_GCS_PREFIX }}
+      MARKET_REGIME_SOXL_GCS_PREFIX: ${{ secrets.MARKET_REGIME_CONTROL_SOXL_GCS_PREFIX }}
+      MARKET_REGIME_SOXL_STRATEGY_GCS_PREFIX: ${{ secrets.MARKET_REGIME_CONTROL_SOXL_STRATEGY_GCS_PREFIX }}
       YFINANCE_PROXY: ${{ secrets.YFINANCE_PROXY }}
       STRATEGY_PROFILE: ${{ matrix.strategy_profile }}
       PLUGIN_TARGET_TYPE: ${{ matrix.target_type }}
@@ -148,10 +151,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
 
@@ -182,18 +185,22 @@ jobs:
           if [ "${EXECUTE_PUBLISH}" = "true" ] && [ -n "${GCS_PREFIX:-}" ]; then
             needed=true
           fi
+          if [ "${needed}" = "true" ] && [ -z "${GCP_PROJECT_ID:-}" ]; then
+            echo "GCP_PROJECT_ID must be configured via secrets.GCP_PROJECT_ID or vars.GCP_PROJECT_ID before Google Cloud publishing." >&2
+            exit 1
+          fi
           echo "needed=${needed}" >> "$GITHUB_OUTPUT"
 
       - name: Authenticate to Google Cloud
         if: steps.market-regime-gcp-auth-check.outputs.needed == 'true'
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
 
       - name: Set up gcloud
         if: steps.market-regime-gcp-auth-check.outputs.needed == 'true'
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
         with:
           project_id: ${{ env.GCP_PROJECT_ID }}
           version: '>= 416.0.0'
@@ -408,7 +415,7 @@ jobs:
           done < <(find "${PLUGIN_OUTPUT_DIR}" -type f -print0 | sort -z)
 
       - name: Upload generated artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: strategy-plugin-market-regime-control-${{ matrix.output_scope }}-${{ github.run_id }}
           path: |
@@ -447,16 +454,16 @@ jobs:
       contents: read
       id-token: write
     env:
-      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'interactivebrokersquant' }}
-      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-      GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ vars.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ secrets.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
       EXECUTE_PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.execute_publish }}
       PLUGIN_NAME: market_regime_control
       PLUGIN_ALERT_OUTPUT_DIR: data/output/market_regime_alerts
       PLUGIN_ALERT_SIGNAL_GLOB: data/output/**/plugins/market_regime_control/latest_signal.json
       STRATEGY_PLUGIN_ALERT_CHANNELS: ${{ vars.STRATEGY_PLUGIN_ALERT_CHANNELS || 'telegram' }}
       STRATEGY_PLUGIN_ALERT_LANG: ${{ vars.STRATEGY_PLUGIN_ALERT_LANG || 'zh' }}
-      STRATEGY_PLUGIN_ALERT_STATE_GCS_URI: ${{ vars.STRATEGY_PLUGIN_ALERT_STATE_GCS_URI }}
+      STRATEGY_PLUGIN_ALERT_STATE_GCS_URI: ${{ secrets.STRATEGY_PLUGIN_ALERT_STATE_GCS_URI }}
       STRATEGY_PLUGIN_ALERT_EMAIL_RECIPIENTS: ${{ vars.STRATEGY_PLUGIN_ALERT_EMAIL_RECIPIENTS }}
       STRATEGY_PLUGIN_ALERT_EMAIL_SENDER_EMAIL: ${{ vars.STRATEGY_PLUGIN_ALERT_EMAIL_SENDER_EMAIL }}
       STRATEGY_PLUGIN_ALERT_EMAIL_SMTP_HOST: ${{ vars.STRATEGY_PLUGIN_ALERT_EMAIL_SMTP_HOST }}
@@ -480,7 +487,7 @@ jobs:
       STRATEGY_PLUGIN_ALERT_PUSH_BODY_MAX_CHARS: ${{ vars.STRATEGY_PLUGIN_ALERT_PUSH_BODY_MAX_CHARS }}
       STRATEGY_PLUGIN_ALERT_PUSH_APP_TOKEN: ${{ secrets.STRATEGY_PLUGIN_ALERT_PUSH_APP_TOKEN }}
       STRATEGY_PLUGIN_ALERT_PUSH_ACCESS_TOKEN: ${{ secrets.STRATEGY_PLUGIN_ALERT_PUSH_ACCESS_TOKEN }}
-      STRATEGY_PLUGIN_ALERT_TELEGRAM_CHAT_IDS: ${{ vars.STRATEGY_PLUGIN_ALERT_TELEGRAM_CHAT_IDS }}
+      STRATEGY_PLUGIN_ALERT_TELEGRAM_CHAT_IDS: ${{ secrets.STRATEGY_PLUGIN_ALERT_TELEGRAM_CHAT_IDS }}
       STRATEGY_PLUGIN_ALERT_TELEGRAM_API_BASE_URL: ${{ vars.STRATEGY_PLUGIN_ALERT_TELEGRAM_API_BASE_URL }}
       STRATEGY_PLUGIN_ALERT_TELEGRAM_PARSE_MODE: ${{ vars.STRATEGY_PLUGIN_ALERT_TELEGRAM_PARSE_MODE }}
       STRATEGY_PLUGIN_ALERT_TELEGRAM_DISABLE_WEB_PAGE_PREVIEW: ${{ vars.STRATEGY_PLUGIN_ALERT_TELEGRAM_DISABLE_WEB_PAGE_PREVIEW }}
@@ -489,10 +496,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
 
@@ -503,7 +510,7 @@ jobs:
           python -m pip install -e .
 
       - name: Download market-regime artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           pattern: strategy-plugin-market-regime-control-*-${{ github.run_id }}
           path: data
@@ -528,18 +535,22 @@ jobs:
           if [ "${EXECUTE_PUBLISH}" = "true" ] && [ -n "${STRATEGY_PLUGIN_ALERT_STATE_GCS_URI:-}" ]; then
             needed=true
           fi
+          if [ "${needed}" = "true" ] && [ -z "${GCP_PROJECT_ID:-}" ]; then
+            echo "GCP_PROJECT_ID must be configured via secrets.GCP_PROJECT_ID or vars.GCP_PROJECT_ID before Google Cloud publishing." >&2
+            exit 1
+          fi
           echo "needed=${needed}" >> "$GITHUB_OUTPUT"
 
       - name: Authenticate to Google Cloud
         if: steps.market-regime-alert-gcp-auth-check.outputs.needed == 'true'
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
 
       - name: Set up gcloud
         if: steps.market-regime-alert-gcp-auth-check.outputs.needed == 'true'
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
         with:
           project_id: ${{ env.GCP_PROJECT_ID }}
           version: '>= 416.0.0'
@@ -551,7 +562,7 @@ jobs:
           test -f "${PLUGIN_ALERT_OUTPUT_DIR}/unified_alert_result.json"
 
       - name: Upload alert result
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: strategy-plugin-market-regime-alerts-${{ github.run_id }}
           path: ${{ env.PLUGIN_ALERT_OUTPUT_DIR }}/unified_alert_result.json
@@ -591,16 +602,16 @@ jobs:
       contents: read
       id-token: write
     env:
-      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'interactivebrokersquant' }}
-      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-      GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ vars.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ secrets.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
       EXECUTE_PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.execute_publish }}
       PRICE_START: ${{ inputs.price_start || '2010-01-01' }}
       PRICE_END: ${{ inputs.price_end }}
       INPUT_IBIT_ZSCORE_GCS_PREFIX: ${{ inputs.ibit_zscore_gcs_prefix }}
       INPUT_IBIT_ZSCORE_METRICS_URL: ${{ inputs.ibit_zscore_metrics_url }}
       INPUT_IBIT_ZSCORE_METRICS_URLS: ${{ inputs.ibit_zscore_metrics_urls }}
-      IBIT_ZSCORE_GCS_PREFIX: ${{ vars.IBIT_ZSCORE_EXIT_GCS_PREFIX }}
+      IBIT_ZSCORE_GCS_PREFIX: ${{ secrets.IBIT_ZSCORE_EXIT_GCS_PREFIX }}
       IBIT_ZSCORE_METRICS_URLS: ${{ vars.IBIT_ZSCORE_METRICS_URLS }}
       IBIT_ZSCORE_METRICS_URL: ${{ vars.IBIT_ZSCORE_METRICS_URL || 'https://api.bitcoin-data.com/v1/mvrv-zscore' }}
       BGEOMETRICS_API_TOKEN: ${{ secrets.BGEOMETRICS_API_TOKEN }}
@@ -627,10 +638,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
 
@@ -681,18 +692,22 @@ jobs:
           if [ "${EXECUTE_PUBLISH}" = "true" ] && [ -n "${GCS_PREFIX:-}" ]; then
             needed=true
           fi
+          if [ "${needed}" = "true" ] && [ -z "${GCP_PROJECT_ID:-}" ]; then
+            echo "GCP_PROJECT_ID must be configured via secrets.GCP_PROJECT_ID or vars.GCP_PROJECT_ID before Google Cloud publishing." >&2
+            exit 1
+          fi
           echo "needed=${needed}" >> "$GITHUB_OUTPUT"
 
       - name: Authenticate to Google Cloud
         if: steps.ibit-zscore-gcp-auth-check.outputs.needed == 'true'
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
 
       - name: Set up gcloud
         if: steps.ibit-zscore-gcp-auth-check.outputs.needed == 'true'
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
         with:
           project_id: ${{ env.GCP_PROJECT_ID }}
           version: '>= 416.0.0'
@@ -908,7 +923,7 @@ jobs:
           fi
 
       - name: Upload generated artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: strategy-plugin-ibit-zscore-exit-${{ github.run_id }}
           path: |
@@ -955,14 +970,14 @@ jobs:
       contents: read
       id-token: write
     env:
-      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'interactivebrokersquant' }}
-      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-      GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ vars.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ secrets.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
       EXECUTE_PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.execute_publish }}
       PRICE_START: ${{ inputs.price_start || '2010-01-01' }}
       PRICE_END: ${{ inputs.price_end }}
       INPUT_TQQQ_GCS_PREFIX: ${{ inputs.gcs_prefix }}
-      TQQQ_GCS_PREFIX: ${{ vars.CRISIS_RESPONSE_SHADOW_GCS_PREFIX }}
+      TQQQ_GCS_PREFIX: ${{ secrets.CRISIS_RESPONSE_SHADOW_GCS_PREFIX }}
       YFINANCE_PROXY: ${{ secrets.YFINANCE_PROXY }}
       STRATEGY_PROFILE: ${{ matrix.strategy_profile }}
       PLUGIN_NAME: crisis_response_shadow
@@ -974,10 +989,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
 
@@ -1002,18 +1017,22 @@ jobs:
           if [ "${EXECUTE_PUBLISH}" = "true" ] && [ -n "${GCS_PREFIX:-}" ]; then
             needed=true
           fi
+          if [ "${needed}" = "true" ] && [ -z "${GCP_PROJECT_ID:-}" ]; then
+            echo "GCP_PROJECT_ID must be configured via secrets.GCP_PROJECT_ID or vars.GCP_PROJECT_ID before Google Cloud publishing." >&2
+            exit 1
+          fi
           echo "needed=${needed}" >> "$GITHUB_OUTPUT"
 
       - name: Authenticate to Google Cloud
         if: steps.gcp-auth-check.outputs.needed == 'true'
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
 
       - name: Set up gcloud
         if: steps.gcp-auth-check.outputs.needed == 'true'
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
         with:
           project_id: ${{ env.GCP_PROJECT_ID }}
           version: '>= 416.0.0'
@@ -1137,7 +1156,7 @@ jobs:
           done < <(find "${PLUGIN_OUTPUT_DIR}" -type f -print0 | sort -z)
 
       - name: Upload generated artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: strategy-plugin-crisis-response-shadow-${{ matrix.strategy_profile }}-${{ github.run_id }}
           path: |
@@ -1175,14 +1194,14 @@ jobs:
       contents: read
       id-token: write
     env:
-      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'interactivebrokersquant' }}
-      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-      GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ vars.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ secrets.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
       EXECUTE_PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.execute_publish }}
       PRICE_START: ${{ inputs.price_start || '2010-01-01' }}
       PRICE_END: ${{ inputs.price_end }}
       INPUT_TACO_GCS_PREFIX: ${{ inputs.taco_gcs_prefix }}
-      TACO_GCS_PREFIX: ${{ vars.TACO_REBOUND_SHADOW_GCS_PREFIX }}
+      TACO_GCS_PREFIX: ${{ secrets.TACO_REBOUND_SHADOW_GCS_PREFIX }}
       YFINANCE_PROXY: ${{ secrets.YFINANCE_PROXY }}
       STRATEGY_PROFILE: tqqq_growth_income
       PLUGIN_NAME: taco_rebound_shadow
@@ -1196,10 +1215,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
 
@@ -1224,18 +1243,22 @@ jobs:
           if [ "${EXECUTE_PUBLISH}" = "true" ] && [ -n "${GCS_PREFIX:-}" ]; then
             needed=true
           fi
+          if [ "${needed}" = "true" ] && [ -z "${GCP_PROJECT_ID:-}" ]; then
+            echo "GCP_PROJECT_ID must be configured via secrets.GCP_PROJECT_ID or vars.GCP_PROJECT_ID before Google Cloud publishing." >&2
+            exit 1
+          fi
           echo "needed=${needed}" >> "$GITHUB_OUTPUT"
 
       - name: Authenticate to Google Cloud
         if: steps.gcp-auth-check.outputs.needed == 'true'
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
 
       - name: Set up gcloud
         if: steps.gcp-auth-check.outputs.needed == 'true'
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
         with:
           project_id: ${{ env.GCP_PROJECT_ID }}
           version: '>= 416.0.0'
@@ -1347,7 +1370,7 @@ jobs:
           done < <(find "${PLUGIN_OUTPUT_DIR}" -type f -print0 | sort -z)
 
       - name: Upload generated artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: strategy-plugin-taco-rebound-shadow-${{ github.run_id }}
           path: |

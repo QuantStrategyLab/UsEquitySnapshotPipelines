@@ -55,11 +55,11 @@ def test_strategy_plugin_publish_workflow_publishes_shadow_artifact() -> None:
     # The destination is a repository variable, not a literal. Asserting the
     # literal here is what made the bucket name impossible to move: the test
     # would fail on the change that removed it, and the value stayed.
-    assert "MARKET_REGIME_TQQQ_GCS_PREFIX: ${{ vars.MARKET_REGIME_CONTROL_GCS_PREFIX }}" in workflow
-    assert "MARKET_REGIME_SOXL_GCS_PREFIX: ${{ vars.MARKET_REGIME_CONTROL_SOXL_GCS_PREFIX }}" in workflow
+    assert "MARKET_REGIME_TQQQ_GCS_PREFIX: ${{ secrets.MARKET_REGIME_CONTROL_GCS_PREFIX }}" in workflow
+    assert "MARKET_REGIME_SOXL_GCS_PREFIX: ${{ secrets.MARKET_REGIME_CONTROL_SOXL_GCS_PREFIX }}" in workflow
     assert (
         "MARKET_REGIME_SOXL_STRATEGY_GCS_PREFIX: "
-        "${{ vars.MARKET_REGIME_CONTROL_SOXL_STRATEGY_GCS_PREFIX }}"
+        "${{ secrets.MARKET_REGIME_CONTROL_SOXL_STRATEGY_GCS_PREFIX }}"
     ) in workflow
     assert "gs://" not in workflow
     assert "name: strategy-plugin-market-regime-control-${{ matrix.output_scope }}-${{ github.run_id }}" in workflow
@@ -87,7 +87,7 @@ def test_strategy_plugin_publish_workflow_publishes_shadow_artifact() -> None:
     assert "publish-market-regime-alerts:" in workflow
     assert "needs: market-regime-control" in workflow
     assert "Download market-regime artifacts" in workflow
-    assert "actions/download-artifact@v7" in workflow
+    assert "actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131" in workflow
     assert "pattern: strategy-plugin-market-regime-control-*-${{ github.run_id }}" in workflow
     assert "merge-multiple: true" in workflow
     assert "PLUGIN_ALERT_OUTPUT_DIR: data/output/market_regime_alerts" in workflow
@@ -121,7 +121,7 @@ def test_strategy_plugin_publish_workflow_keeps_legacy_artifact_jobs() -> None:
     assert "taco-rebound-shadow:" in workflow
     assert "PLUGIN_NAME: crisis_response_shadow" in workflow
     assert "PLUGIN_NAME: taco_rebound_shadow" in workflow
-    assert "TQQQ_GCS_PREFIX: ${{ vars.CRISIS_RESPONSE_SHADOW_GCS_PREFIX }}" in workflow
+    assert "TQQQ_GCS_PREFIX: ${{ secrets.CRISIS_RESPONSE_SHADOW_GCS_PREFIX }}" in workflow
     assert "INPUT_SOXL_GCS_PREFIX" not in workflow
     assert "soxl_soxx_trend_income/plugins/crisis_response_shadow" not in workflow
     assert 'benchmark_symbol = "${PLUGIN_BENCHMARK_SYMBOL}"' in workflow
@@ -176,7 +176,7 @@ def test_strategy_plugin_publish_workflow_publishes_ibit_zscore_exit_artifact() 
     assert "notification_only" in workflow
     assert "IBIT zscore artifact must remain notification-only until promotion evidence passes" in workflow
     assert "IBIT zscore artifact must be mountable as strategy metadata" not in workflow
-    assert "IBIT_ZSCORE_GCS_PREFIX: ${{ vars.IBIT_ZSCORE_EXIT_GCS_PREFIX }}" in workflow
+    assert "IBIT_ZSCORE_GCS_PREFIX: ${{ secrets.IBIT_ZSCORE_EXIT_GCS_PREFIX }}" in workflow
     assert "name: strategy-plugin-ibit-zscore-exit-${{ github.run_id }}" in workflow
     assert "${{ env.RESEARCH_OUTPUT_DIR }}" in workflow
 
@@ -199,7 +199,7 @@ def test_strategy_plugin_alert_state_settings_uses_qpk_project_id_keyword() -> N
 def test_russell_live_ledger_workflow_upload_artifact_guard() -> None:
     workflow = RUSSELL_WORKFLOW.read_text(encoding="utf-8")
 
-    assert "uses: actions/upload-artifact@v4" in workflow
+    assert "uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" in workflow
     assert "if-no-files-found: error" in workflow
     assert "retention-days: 7" in workflow
 

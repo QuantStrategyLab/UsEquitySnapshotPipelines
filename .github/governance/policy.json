@@ -3,7 +3,6 @@
   "mode": "enforce",
   "review_routing": {
     "dispatch_mentions": [
-      "@codex review",
       "@claude review"
     ]
   },
@@ -21,5 +20,7 @@
     "policy.default.json"
   ],
   "dependabot_template_exemption": true,
-  "max_evidence_age_hours": 168
+  "max_evidence_age_hours": 168,
+  "blocking_severity": "P1",
+  "block_unresolved_threads": false
 }

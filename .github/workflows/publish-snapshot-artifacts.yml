@@ -68,6 +68,9 @@ on:
         required: false
         type: string
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref_name }}
   cancel-in-progress: false
@@ -86,9 +89,9 @@ jobs:
       contents: read
       id-token: write
     env:
-      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'interactivebrokersquant' }}
-      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-      GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ vars.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ secrets.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
       PROFILE: ${{ matrix.profile }}
       USE_SAMPLE_DATA: ${{ inputs.use_sample_data }}
       PRICES_PATH: ${{ inputs.prices_path }}
@@ -107,12 +110,12 @@ jobs:
       SCHEDULED_SOURCE_INPUT_MANIFEST_PATH: ${{ vars.SCHEDULED_US_EQUITY_SOURCE_INPUT_MANIFEST_PATH }}
       SCHEDULED_RUSSELL_TOP50_LEADER_ROTATION_PRICES_PATH: ${{ vars.SCHEDULED_RUSSELL_TOP50_LEADER_ROTATION_PRICES_PATH || vars.SCHEDULED_US_EQUITY_PRICES_PATH || 'gs://qsl-runtime-logs-shared/strategy-artifacts/us_equity/inputs/r1000_official_monthly_v2_alias/r1000_price_history.csv' }}
       SCHEDULED_RUSSELL_TOP50_LEADER_ROTATION_UNIVERSE_PATH: ${{ vars.SCHEDULED_RUSSELL_TOP50_LEADER_ROTATION_UNIVERSE_PATH }}
-      SCHEDULED_RUSSELL_TOP50_LEADER_ROTATION_GCS_PREFIX: ${{ vars.SCHEDULED_RUSSELL_TOP50_LEADER_ROTATION_GCS_PREFIX }}
-      SCHEDULED_GLOBAL_ETF_ROTATION_GCS_PREFIX: ${{ vars.SCHEDULED_GLOBAL_ETF_ROTATION_GCS_PREFIX }}
+      SCHEDULED_RUSSELL_TOP50_LEADER_ROTATION_GCS_PREFIX: ${{ secrets.SCHEDULED_RUSSELL_TOP50_LEADER_ROTATION_GCS_PREFIX }}
+      SCHEDULED_GLOBAL_ETF_ROTATION_GCS_PREFIX: ${{ secrets.SCHEDULED_GLOBAL_ETF_ROTATION_GCS_PREFIX }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Verify main CI succeeded before publish
         if: >-
@@ -124,7 +127,7 @@ jobs:
         uses: QuantStrategyLab/.github/actions/verify-main-ci@f0c00df157149cb29a41b615d2502af07eb233ea
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
 
@@ -210,18 +213,22 @@ jobs:
           if [ "${EXECUTE_PUBLISH}" = "true" ] && [ -n "${GCS_PREFIX:-}" ]; then
             needed=true
           fi
+          if [ "${needed}" = "true" ] && [ -z "${GCP_PROJECT_ID:-}" ]; then
+            echo "GCP_PROJECT_ID must be configured via secrets.GCP_PROJECT_ID or vars.GCP_PROJECT_ID before Google Cloud publishing." >&2
+            exit 1
+          fi
           echo "needed=${needed}" >> "$GITHUB_OUTPUT"
 
       - name: Authenticate to Google Cloud
         if: steps.gcp-auth-check.outputs.needed == 'true'
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
 
       - name: Set up gcloud
         if: steps.gcp-auth-check.outputs.needed == 'true'
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
         with:
           project_id: ${{ env.GCP_PROJECT_ID }}
           version: '>= 416.0.0'
@@ -410,7 +417,7 @@ jobs:
             --output-dir "${{ steps.build.outputs.artifact_dir }}"
 
       - name: Upload generated artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ steps.build.outputs.artifact_name }}
           path: ${{ steps.build.outputs.artifact_dir }}
@@ -421,7 +428,7 @@ jobs:
         if: >-
           env.PROFILE == 'global_etf_rotation' &&
           steps.build.outputs.should_publish != 'false'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: us-equity-market-history-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.build.outputs.artifact_dir }}/downloaded_price_history.csv

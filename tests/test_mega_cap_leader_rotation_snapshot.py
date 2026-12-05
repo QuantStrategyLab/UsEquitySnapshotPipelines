@@ -163,6 +163,83 @@ def test_mega_cap_manifest_includes_source_input_diagnostics(tmp_path) -> None:
     assert manifest["input_artifacts"]["prices"]["row_count"] == len(_sample_prices())
 
 
+def _synthetic_prices(symbols: list[str]) -> pd.DataFrame:
+    dates = pd.bdate_range("2024-01-02", periods=320)
+    rows = []
+    for idx, as_of in enumerate(dates):
+        for offset, symbol in enumerate(symbols):
+            rows.append(
+                {
+                    "symbol": symbol,
+                    "as_of": as_of.date().isoformat(),
+                    "close": 50.0 + offset + idx * 0.05,
+                    "volume": 1_000_000,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def test_build_ranks_large_universe_when_weight_column_is_all_nan(tmp_path) -> None:
+    prices_path = tmp_path / "prices.csv"
+    universe_path = tmp_path / "universe.csv"
+    output_dir = tmp_path / "output"
+    symbols = [f"S{index}" for index in range(55)]
+    _synthetic_prices(symbols).to_csv(prices_path, index=False)
+    pd.DataFrame(
+        {
+            "symbol": symbols,
+            "sector": ["unknown"] * len(symbols),
+            "weight": [float("nan")] * len(symbols),
+            "market_value": [10_000.0 - index for index in range(len(symbols))],
+        }
+    ).to_csv(universe_path, index=False)
+
+    result = build_artifacts(
+        prices_path=prices_path,
+        universe_path=universe_path,
+        output_dir=output_dir,
+        as_of_date="2025-03-24",
+        min_adv20_usd=1_000_000.0,
+        dynamic_universe_size=50,
+    )
+
+    summary = json.loads(result.release_summary_path.read_text(encoding="utf-8"))
+    ranked_symbols = summary["diagnostics"]["active_universe_symbols"]
+
+    assert result.snapshot_path.exists()
+    assert len(ranked_symbols) == 50
+    assert set(ranked_symbols) == set(symbols[:50])
+
+
+def test_build_rejects_large_universe_with_all_nan_rank_columns(tmp_path) -> None:
+    prices_path = tmp_path / "prices.csv"
+    universe_path = tmp_path / "universe.csv"
+    symbols = [f"S{index}" for index in range(55)]
+    _sample_prices().to_csv(prices_path, index=False)
+    pd.DataFrame(
+        {
+            "symbol": symbols,
+            "sector": ["unknown"] * len(symbols),
+            "weight": [float("nan")] * len(symbols),
+            "market_value": [float("nan")] * len(symbols),
+        }
+    ).to_csv(universe_path, index=False)
+
+    try:
+        build_artifacts(
+            prices_path=prices_path,
+            universe_path=universe_path,
+            output_dir=tmp_path / "output",
+            as_of_date="2025-03-24",
+            min_adv20_usd=1_000_000.0,
+            dynamic_universe_size=50,
+        )
+    except ValueError as exc:
+        assert "requires mega_rank" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
 def test_build_rejects_unranked_large_universe(tmp_path) -> None:
     prices_path = tmp_path / "prices.csv"
     universe_path = tmp_path / "universe.csv"
