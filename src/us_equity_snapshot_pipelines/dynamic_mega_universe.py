@@ -49,25 +49,29 @@ def ranked_active_dynamic_universe(
         if not ranked.empty:
             return ranked.head(int(universe_size)).loc[:, ["symbol", "sector"]].reset_index(drop=True)
 
-    ranking_columns = ("source_weight", "weight", "source_market_value", "market_value")
-    usable_column = next((column for column in ranking_columns if column in universe.columns), None)
-    if usable_column is not None:
-        raw_active = universe.copy()
-        as_of = pd.Timestamp(as_of_date).normalize()
-        if "start_date" in raw_active.columns:
-            raw_active = raw_active.loc[raw_active["start_date"].isna() | (raw_active["start_date"] <= as_of)]
-        if "end_date" in raw_active.columns:
-            raw_active = raw_active.loc[raw_active["end_date"].isna() | (raw_active["end_date"] >= as_of)]
-        raw_active[usable_column] = pd.to_numeric(raw_active[usable_column], errors="coerce")
-        ranked = raw_active.dropna(subset=[usable_column]).copy()
-        if not ranked.empty:
-            ranked["_issuer_key"] = ranked["symbol"].map(_dynamic_mega_issuer_key)
-            ranked = (
-                ranked.sort_values([usable_column, "symbol"], ascending=[False, True])
-                .drop_duplicates(subset=["_issuer_key"], keep="first")
-                .head(int(universe_size))
-            )
-            return ranked.loc[:, ["symbol", "sector"]].reset_index(drop=True)
+    raw_active = universe.copy()
+    as_of = pd.Timestamp(as_of_date).normalize()
+    if "start_date" in raw_active.columns:
+        raw_active = raw_active.loc[raw_active["start_date"].isna() | (raw_active["start_date"] <= as_of)]
+    if "end_date" in raw_active.columns:
+        raw_active = raw_active.loc[raw_active["end_date"].isna() | (raw_active["end_date"] >= as_of)]
+
+    for column in ("source_weight", "weight", "source_market_value", "market_value"):
+        if column not in raw_active.columns:
+            continue
+        numeric = pd.to_numeric(raw_active[column], errors="coerce")
+        finite = numeric.notna() & numeric.ne(float("inf")) & numeric.ne(float("-inf"))
+        ranked = raw_active.loc[finite].copy()
+        if ranked.empty:
+            continue
+        ranked[column] = numeric.loc[finite]
+        ranked["_issuer_key"] = ranked["symbol"].map(_dynamic_mega_issuer_key)
+        ranked = (
+            ranked.sort_values([column, "symbol"], ascending=[False, True])
+            .drop_duplicates(subset=["_issuer_key"], keep="first")
+            .head(int(universe_size))
+        )
+        return ranked.loc[:, ["symbol", "sector"]].reset_index(drop=True)
 
     if len(active) <= int(universe_size):
         return active.loc[:, ["symbol", "sector"]].reset_index(drop=True)

@@ -179,6 +179,133 @@ def test_blackrock_product_data_parser_preserves_rank_metrics() -> None:
     assert nvda["isin"] == "US67066G1040"
 
 
+def test_blackrock_product_data_parser_preserves_live_v2_rank_metrics() -> None:
+    payload = {
+        "componentsByNameMap": {
+            "holdings": {
+                "containersByNameMap": {
+                    "all": {
+                        "dataPointsByNameMap": {
+                            "asOfDate": {"value": 20260618, "formattedValue": "Jun 18, 2026"},
+                            "ticker": {"value": ["NVDA", "BRKB"]},
+                            "issueName": {"value": ["NVIDIA CORP", "BERKSHIRE HATHAWAY INC CLASS B"]},
+                            "sectorName": {"value": ["Information Technology", "Financials"]},
+                            "assetClass": {"value": ["Equity", "Equity"]},
+                            "holdingPercent": {"value": [None, None]},
+                            "marketValue": {"value": [None, None]},
+                            "notionalValue": {"value": [None, None]},
+                            "marketWeight": {"value": [7.19512, 1.31]},
+                            "ceMarketValue": {"value": [3500154413.73, 637000000.0]},
+                            "ceNotionalValue": {"value": [3500154413.73, 637000000.0]},
+                            "unitsHeld": {"value": [16612817.0, 1296894.0]},
+                            "unitPrice": {"value": [210.69, 491.18]},
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    as_of, snapshot = parse_blackrock_product_data_holdings_snapshot(json.dumps(payload))
+
+    assert as_of == pd.Timestamp("2026-06-18")
+    nvda = snapshot.loc[snapshot["symbol"] == "NVDA"].iloc[0]
+    assert float(nvda["weight"]) == 7.19512
+    assert float(nvda["market_value"]) == 3500154413.73
+    assert float(nvda["notional_value"]) == 3500154413.73
+    assert float(nvda["shares"]) == 16612817.0
+    assert float(nvda["price"]) == 210.69
+
+
+def test_blackrock_product_data_parser_falls_back_to_notional_weight() -> None:
+    payload = {
+        "componentsByNameMap": {
+            "holdings": {
+                "containersByNameMap": {
+                    "all": {
+                        "dataPointsByNameMap": {
+                            "asOfDate": {"value": 20260618},
+                            "ticker": {"value": ["NVDA"]},
+                            "issueName": {"value": ["NVIDIA CORP"]},
+                            "sectorName": {"value": ["Information Technology"]},
+                            "assetClass": {"value": ["Equity"]},
+                            "ceMarketValue": {"value": [3500154413.73]},
+                            "notionalWeight": {"value": [6.5]},
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    _as_of, snapshot = parse_blackrock_product_data_holdings_snapshot(json.dumps(payload))
+
+    assert float(snapshot.iloc[0]["weight"]) == 6.5
+
+
+def test_blackrock_product_data_parser_derives_market_value_for_historical_payload() -> None:
+    payload = {
+        "componentsByNameMap": {
+            "holdings": {
+                "containersByNameMap": {
+                    "all": {
+                        "dataPointsByNameMap": {
+                            "asOfDate": {"value": 20190628},
+                            "ticker": {"value": ["NVDA", "BRKB"]},
+                            "issueName": {"value": ["NVIDIA CORP", "BERKSHIRE HATHAWAY INC CLASS B"]},
+                            "sectorName": {"value": ["Information Technology", "Financials"]},
+                            "assetClass": {"value": ["Equity", "Equity"]},
+                            "holdingPercent": {"value": [None, None]},
+                            "marketValue": {"value": [None, None]},
+                            "marketWeight": {"value": [None, None]},
+                            "ceMarketValue": {"value": [None, None]},
+                            "unitsHeld": {"value": [16612817.0, 1296894.0]},
+                            "unitPrice": {"value": [210.69, 491.18]},
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    as_of, snapshot = parse_blackrock_product_data_holdings_snapshot(json.dumps(payload))
+
+    assert as_of == pd.Timestamp("2019-06-28")
+    nvda = snapshot.loc[snapshot["symbol"] == "NVDA"].iloc[0]
+    assert pd.isna(nvda["weight"])
+    assert float(nvda["market_value"]) == 16612817.0 * 210.69
+    brkb = snapshot.loc[snapshot["symbol"] == "BRKB"].iloc[0]
+    assert float(brkb["market_value"]) == 1296894.0 * 491.18
+
+
+def test_blackrock_product_data_parser_rejects_missing_ranking_metrics() -> None:
+    payload = {
+        "componentsByNameMap": {
+            "holdings": {
+                "containersByNameMap": {
+                    "all": {
+                        "dataPointsByNameMap": {
+                            "asOfDate": {"value": 20260618},
+                            "ticker": {"value": ["NVDA"]},
+                            "issueName": {"value": ["NVIDIA CORP"]},
+                            "sectorName": {"value": ["Information Technology"]},
+                            "assetClass": {"value": ["Equity"]},
+                            "unitsHeld": {"value": [16612817.0]},
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    try:
+        parse_blackrock_product_data_holdings_snapshot(json.dumps(payload))
+    except ValueError as exc:
+        assert "missing usable ranking metrics" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
 def test_blackrock_product_data_parser_rejects_html_response() -> None:
     try:
         parse_blackrock_product_data_holdings_snapshot("<!DOCTYPE html><html></html>")
@@ -285,6 +412,57 @@ def test_resolve_iwb_holdings_snapshot_falls_back_to_official_json(monkeypatch) 
     ]
 
 
+def test_resolve_iwb_holdings_snapshot_falls_back_when_blackrock_lacks_rank_metrics(monkeypatch) -> None:
+    calls: list[str] = []
+    payload = {
+        "componentsByNameMap": {
+            "holdings": {
+                "containersByNameMap": {
+                    "all": {
+                        "dataPointsByNameMap": {
+                            "asOfDate": {"value": 20260531},
+                            "ticker": {"value": ["NVDA"]},
+                            "issueName": {"value": ["NVIDIA CORP"]},
+                            "sectorName": {"value": ["Information Technology"]},
+                            "assetClass": {"value": ["Equity"]},
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    def blackrock_without_rank_metrics(as_of_date, *, holdings_url_template):
+        calls.append(f"blackrock:{pd.Timestamp(as_of_date):%Y-%m-%d}")
+        return parse_blackrock_product_data_holdings_snapshot(
+            json.dumps(payload),
+            requested_as_of_date=as_of_date,
+        )
+
+    def fake_official(as_of_date, *, holdings_url_template):
+        calls.append(f"official:{pd.Timestamp(as_of_date):%Y-%m-%d}")
+        return pd.Timestamp(as_of_date).normalize(), pd.DataFrame(
+            [{"symbol": "NVDA", "sector": "Information Technology", "weight": 7.0}]
+        )
+
+    monkeypatch.setattr(
+        russell_1000_history,
+        "download_blackrock_product_data_holdings_snapshot_for_date",
+        blackrock_without_rank_metrics,
+    )
+    monkeypatch.setattr(russell_1000_history, "download_ishares_holdings_snapshot_for_date", fake_official)
+
+    record = resolve_iwb_holdings_snapshot(
+        "2026-05-31",
+        max_lookback_days=0,
+        holdings_url_template="https://example.test/{as_of_date}.json",
+    )
+
+    assert record["source_kind"] == "official_json"
+    assert record["as_of_date"] == pd.Timestamp("2026-05-31")
+    assert calls == ["blackrock:2026-05-31", "official:2026-05-31"]
+
+
 def test_companies_marketcap_iwb_parser_builds_weighted_snapshot() -> None:
     html = """
     <div>Etf holdings as of <span>May 14, 2026</span></div>
@@ -360,6 +538,335 @@ def test_prepare_russell_1000_input_data_writes_latest_weighted_snapshot(tmp_pat
     assert latest.loc[0, "symbol"] == "MSFT"
     assert float(latest.loc[0, "weight"]) == 6.0
     assert float(latest.loc[0, "market_value"]) == 120.0
+
+
+def test_prepare_russell_1000_input_data_rejects_unranked_earlier_month_before_writing(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    snapshots = [
+        (
+            pd.Timestamp("2026-02-27"),
+            pd.DataFrame(
+                [{"symbol": "AAPL", "sector": "Information Technology", "weight": 5.0, "market_value": 100.0}]
+            ),
+        ),
+        (
+            pd.Timestamp("2026-03-31"),
+            pd.DataFrame([{"symbol": "OLD", "sector": "Information Technology"}]),
+        ),
+        (
+            pd.Timestamp("2026-04-30"),
+            pd.DataFrame(
+                [{"symbol": "MSFT", "sector": "Information Technology", "weight": 6.0, "market_value": 120.0}]
+            ),
+        ),
+    ]
+
+    def fake_download_snapshots(**_kwargs):
+        return snapshots, pd.DataFrame([{"snapshot_date": "2026-04-30", "status": "ok"}])
+
+    monkeypatch.setattr(
+        russell_1000_inputs,
+        "download_ishares_historical_universe_snapshots",
+        fake_download_snapshots,
+    )
+
+    try:
+        russell_1000_inputs.prepare_russell_1000_input_data(
+            output_dir=tmp_path / "out",
+            universe_start="2026-03-01",
+            price_start="2026-01-01",
+            extra_symbols=("QQQ",),
+        )
+    except ValueError as exc:
+        assert "holdings snapshot 2026-03-31 missing usable ranking metrics" in str(exc)
+    else:
+        raise AssertionError("expected unranked earlier month to fail closed")
+
+    output_dir = tmp_path / "out"
+    assert list((output_dir / "universe_snapshots").glob("r1000_*.csv")) == []
+    assert not (output_dir / "r1000_universe_snapshot_metadata.csv").exists()
+    assert not (output_dir / "r1000_latest_holdings_snapshot.csv").exists()
+
+
+def test_prepare_russell_1000_input_data_rejects_unranked_primary_latest_snapshot(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    existing_dir = tmp_path / "current"
+    existing_dir.mkdir()
+    pd.DataFrame(
+        [{"symbol": "AAPL", "sector": "Information Technology", "start_date": "2026-04-29", "end_date": ""}]
+    ).to_csv(existing_dir / "r1000_universe_history.csv", index=False)
+    pd.DataFrame([{"requested_date": "2026-04-30", "as_of_date": "2026-04-29"}]).to_csv(
+        existing_dir / "r1000_universe_snapshot_metadata.csv",
+        index=False,
+    )
+    pd.DataFrame([{"symbol": "AAPL", "sector": "Information Technology", "weight": 5.0}]).to_csv(
+        existing_dir / "r1000_latest_holdings_snapshot.csv",
+        index=False,
+    )
+    pd.DataFrame([{"symbol": "AAPL", "download_candidate": "AAPL", "priority": 1}]).to_csv(
+        existing_dir / "r1000_symbol_aliases.csv",
+        index=False,
+    )
+
+    def fake_download_snapshots(**_kwargs):
+        return (
+            [(pd.Timestamp("2026-05-30"), pd.DataFrame([{"symbol": "BAD", "sector": "Information Technology"}]))],
+            pd.DataFrame([{"snapshot_date": "2026-05-30", "status": "ok"}]),
+        )
+
+    def fake_latest_snapshot(requested_date, *, max_lookback_days):
+        return {
+            "requested_date": pd.Timestamp(requested_date).normalize(),
+            "as_of_date": pd.Timestamp("2026-05-30"),
+            "lookback_days": 0,
+            "source_url": "https://example.test/20260530.json",
+            "snapshot": pd.DataFrame(
+                [
+                    {"symbol": "MSFT", "sector": "Information Technology", "weight": 6.0},
+                    {"symbol": "NVDA", "sector": "Information Technology", "weight": 7.0},
+                ]
+            ),
+        }
+
+    def fake_download_prices(symbols, *, start, **_kwargs):
+        return pd.DataFrame(
+            [{"symbol": symbol, "as_of": "2026-05-30", "close": 100.0, "volume": 1_000} for symbol in symbols]
+        )
+
+    monkeypatch.setattr(
+        russell_1000_inputs,
+        "download_ishares_historical_universe_snapshots",
+        fake_download_snapshots,
+    )
+    monkeypatch.setattr(russell_1000_inputs, "resolve_iwb_holdings_snapshot", fake_latest_snapshot)
+    monkeypatch.setattr(russell_1000_inputs, "download_price_history", fake_download_prices)
+
+    result = russell_1000_inputs.prepare_russell_1000_input_data(
+        output_dir=tmp_path / "out",
+        universe_start="2026-05-01",
+        existing_input_dir=existing_dir,
+        price_start="2026-01-01",
+        extra_symbols=("QQQ",),
+    )
+
+    latest = pd.read_csv(result.latest_snapshot_output_path)
+
+    assert set(latest["symbol"]) == {"MSFT", "NVDA"}
+    assert "missing usable ranking metrics" in result.historical_universe_refresh_warning
+    assert result.universe_fallback_used is False
+
+
+def test_prepare_russell_1000_input_data_falls_back_to_marketcap_html_when_resolved_snapshot_is_unranked(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    existing_dir = tmp_path / "current"
+    existing_dir.mkdir()
+    pd.DataFrame(
+        [{"symbol": "AAPL", "sector": "Information Technology", "start_date": "2026-04-29", "end_date": ""}]
+    ).to_csv(existing_dir / "r1000_universe_history.csv", index=False)
+    pd.DataFrame([{"requested_date": "2026-04-30", "as_of_date": "2026-04-29"}]).to_csv(
+        existing_dir / "r1000_universe_snapshot_metadata.csv",
+        index=False,
+    )
+    pd.DataFrame([{"symbol": "AAPL", "sector": "Information Technology", "weight": 5.0}]).to_csv(
+        existing_dir / "r1000_latest_holdings_snapshot.csv",
+        index=False,
+    )
+    pd.DataFrame([{"symbol": "AAPL", "download_candidate": "AAPL", "priority": 1}]).to_csv(
+        existing_dir / "r1000_symbol_aliases.csv",
+        index=False,
+    )
+
+    def fail_download_snapshots(**_kwargs):
+        raise RuntimeError("upstream returned HTML")
+
+    def unranked_latest_snapshot(requested_date, *, max_lookback_days):
+        return {
+            "requested_date": pd.Timestamp(requested_date).normalize(),
+            "as_of_date": pd.Timestamp("2026-05-30"),
+            "lookback_days": 0,
+            "source_url": "https://example.test/20260530.json",
+            "snapshot": pd.DataFrame([{"symbol": "BAD", "sector": "Information Technology"}]),
+        }
+
+    def ranked_marketcap_latest_snapshot():
+        return pd.Timestamp("2026-05-14"), pd.DataFrame(
+            [{"symbol": "NVDA", "sector": "unknown", "name": "NVIDIA CORP", "weight": 8.08, "shares": 1.0}]
+        )
+
+    def fake_download_prices(symbols, *, start, **_kwargs):
+        return pd.DataFrame(
+            [{"symbol": symbol, "as_of": "2026-05-30", "close": 100.0, "volume": 1_000} for symbol in symbols]
+        )
+
+    monkeypatch.setattr(
+        russell_1000_inputs,
+        "download_ishares_historical_universe_snapshots",
+        fail_download_snapshots,
+    )
+    monkeypatch.setattr(russell_1000_inputs, "resolve_iwb_holdings_snapshot", unranked_latest_snapshot)
+    monkeypatch.setattr(
+        russell_1000_inputs,
+        "download_companies_marketcap_iwb_holdings_snapshot",
+        ranked_marketcap_latest_snapshot,
+    )
+    monkeypatch.setattr(russell_1000_inputs, "download_price_history", fake_download_prices)
+
+    result = russell_1000_inputs.prepare_russell_1000_input_data(
+        output_dir=tmp_path / "out",
+        universe_start="2026-05-01",
+        existing_input_dir=existing_dir,
+        price_start="2026-01-01",
+        extra_symbols=("QQQ",),
+    )
+
+    latest = pd.read_csv(result.latest_snapshot_output_path)
+
+    assert set(latest["symbol"]) == {"NVDA"}
+    assert result.universe_fallback_used is False
+    assert result.latest_universe_refresh_warning.startswith("official_latest_failed=ValueError")
+    assert "missing usable ranking metrics" in result.latest_universe_refresh_warning
+
+
+def test_prepare_russell_1000_input_data_fails_closed_on_unranked_cached_latest_snapshot(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    existing_dir = tmp_path / "current"
+    existing_dir.mkdir()
+    pd.DataFrame(
+        [{"symbol": "AAPL", "sector": "Information Technology", "start_date": "2026-04-29", "end_date": ""}]
+    ).to_csv(existing_dir / "r1000_universe_history.csv", index=False)
+    pd.DataFrame([{"requested_date": "2026-04-30", "as_of_date": "2026-04-29"}]).to_csv(
+        existing_dir / "r1000_universe_snapshot_metadata.csv",
+        index=False,
+    )
+    pd.DataFrame([{"symbol": "AAPL", "sector": "Information Technology"}]).to_csv(
+        existing_dir / "r1000_latest_holdings_snapshot.csv",
+        index=False,
+    )
+    pd.DataFrame([{"symbol": "AAPL", "download_candidate": "AAPL", "priority": 1}]).to_csv(
+        existing_dir / "r1000_symbol_aliases.csv",
+        index=False,
+    )
+
+    def fail_download_snapshots(**_kwargs):
+        raise RuntimeError("upstream returned HTML")
+
+    def fail_latest_snapshot(*_args, **_kwargs):
+        raise RuntimeError("latest endpoint also failed")
+
+    def fail_secondary_latest_snapshot(*_args, **_kwargs):
+        raise RuntimeError("secondary latest endpoint also failed")
+
+    monkeypatch.setattr(
+        russell_1000_inputs,
+        "download_ishares_historical_universe_snapshots",
+        fail_download_snapshots,
+    )
+    monkeypatch.setattr(russell_1000_inputs, "resolve_iwb_holdings_snapshot", fail_latest_snapshot)
+    monkeypatch.setattr(
+        russell_1000_inputs,
+        "download_companies_marketcap_iwb_holdings_snapshot",
+        fail_secondary_latest_snapshot,
+    )
+
+    try:
+        russell_1000_inputs.prepare_russell_1000_input_data(
+            output_dir=tmp_path / "out",
+            universe_start="2026-05-01",
+            existing_input_dir=existing_dir,
+            price_start="2026-01-01",
+            extra_symbols=("QQQ",),
+        )
+    except ValueError as exc:
+        assert "existing latest holdings snapshot missing usable ranking metrics" in str(exc)
+    else:
+        raise AssertionError("expected stale unranked cached snapshot to fail closed")
+
+    output_dir = tmp_path / "out"
+    assert not (output_dir / "r1000_universe_history.csv").exists()
+    assert not (output_dir / "r1000_universe_snapshot_metadata.csv").exists()
+    assert not (output_dir / "r1000_latest_holdings_snapshot.csv").exists()
+    assert not (output_dir / "r1000_symbol_aliases.csv").exists()
+
+
+def test_prepare_russell_1000_input_data_rejects_future_dated_marketcap_html_snapshot(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    existing_dir = tmp_path / "current"
+    existing_dir.mkdir()
+    pd.DataFrame(
+        [{"symbol": "AAPL", "sector": "Information Technology", "start_date": "2022-11-30", "end_date": ""}]
+    ).to_csv(existing_dir / "r1000_universe_history.csv", index=False)
+    pd.DataFrame([{"requested_date": "2022-11-30", "as_of_date": "2022-11-30"}]).to_csv(
+        existing_dir / "r1000_universe_snapshot_metadata.csv",
+        index=False,
+    )
+    pd.DataFrame([{"symbol": "AAPL", "sector": "Information Technology", "weight": 5.0}]).to_csv(
+        existing_dir / "r1000_latest_holdings_snapshot.csv",
+        index=False,
+    )
+    pd.DataFrame([{"symbol": "AAPL", "download_candidate": "AAPL", "priority": 1}]).to_csv(
+        existing_dir / "r1000_symbol_aliases.csv",
+        index=False,
+    )
+
+    def fail_download_snapshots(**_kwargs):
+        raise RuntimeError("upstream returned HTML")
+
+    def unranked_latest_snapshot(requested_date, *, max_lookback_days):
+        return {
+            "requested_date": pd.Timestamp(requested_date).normalize(),
+            "as_of_date": pd.Timestamp("2022-12-30"),
+            "lookback_days": 0,
+            "source_url": "https://example.test/20221230.json",
+            "snapshot": pd.DataFrame([{"symbol": "BAD", "sector": "Information Technology"}]),
+        }
+
+    def future_marketcap_latest_snapshot():
+        return pd.Timestamp("2026-05-14"), pd.DataFrame(
+            [{"symbol": "NVDA", "sector": "unknown", "name": "NVIDIA CORP", "weight": 8.08, "shares": 1.0}]
+        )
+
+    def fake_download_prices(symbols, *, start, **_kwargs):
+        return pd.DataFrame(
+            [{"symbol": symbol, "as_of": "2022-12-30", "close": 100.0, "volume": 1_000} for symbol in symbols]
+        )
+
+    monkeypatch.setattr(
+        russell_1000_inputs,
+        "download_ishares_historical_universe_snapshots",
+        fail_download_snapshots,
+    )
+    monkeypatch.setattr(russell_1000_inputs, "resolve_iwb_holdings_snapshot", unranked_latest_snapshot)
+    monkeypatch.setattr(
+        russell_1000_inputs,
+        "download_companies_marketcap_iwb_holdings_snapshot",
+        future_marketcap_latest_snapshot,
+    )
+    monkeypatch.setattr(russell_1000_inputs, "download_price_history", fake_download_prices)
+
+    result = russell_1000_inputs.prepare_russell_1000_input_data(
+        output_dir=tmp_path / "out",
+        universe_start="2022-11-01",
+        universe_end="2022-12-31",
+        existing_input_dir=existing_dir,
+        price_start="2022-01-01",
+        extra_symbols=("QQQ",),
+    )
+
+    latest = pd.read_csv(result.latest_snapshot_output_path)
+
+    assert set(latest["symbol"]) == {"AAPL"}
+    assert result.universe_fallback_used is True
+    assert "exceeds requested_date 2022-12-31" in result.fallback_reason
 
 
 def test_load_symbol_alias_table_groups_candidates_by_priority(tmp_path) -> None:
