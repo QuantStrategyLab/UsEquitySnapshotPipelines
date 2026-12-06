@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import importlib.util
+
+import pytest
+
 import json
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
@@ -81,6 +85,21 @@ def _decision(candidate: dict[str, object], bars: tuple[_Bar, ...]):
     return artifact, build_tqqq_core_only_p2_benchmark_guard_research_decision(context)
 
 
+
+def test_v9_frozen_contract_and_retired_plugin_fail_closed() -> None:
+    candidate = _candidate()
+
+    assert _candidate_contract(candidate) == P2_V9_CONTRACT
+    assert _validate_config(candidate)["candidate"]["candidate_id"] == P2_V9_CONTRACT.candidate_id
+    if importlib.util.find_spec("quant_strategy_plugins") is None:
+        with pytest.raises(RuntimeError, match="quant_strategy_plugins has been retired"):
+            _v9_market_regime_artifact(candidate, _history(119.0), _history(119.0)[-1].session)
+
+
+@pytest.mark.skipif(
+    importlib.util.find_spec("quant_strategy_plugins") is None,
+    reason="quant_strategy_plugins is retired",
+)
 def test_v9_binds_the_frozen_config_and_research_only_entrypoint() -> None:
     candidate = _candidate()
 
@@ -104,6 +123,10 @@ def test_v9_binds_the_frozen_config_and_research_only_entrypoint() -> None:
     assert weights["BOXX"] >= 0.53
 
 
+@pytest.mark.skipif(
+    importlib.util.find_spec("quant_strategy_plugins") is None,
+    reason="quant_strategy_plugins is retired",
+)
 def test_v9_hard_drawdown_routes_an_existing_risk_sleeve_to_boxx() -> None:
     artifact, decision = _decision(_candidate(), _history(110.0))
 

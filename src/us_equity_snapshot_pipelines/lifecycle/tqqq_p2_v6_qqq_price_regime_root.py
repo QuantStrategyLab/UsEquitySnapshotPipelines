@@ -13,7 +13,11 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 
-from quant_strategy_plugins.plugin_signal_envelope_v2 import canonical_json_bytes
+try:
+    from quant_strategy_plugins.plugin_signal_envelope_v2 import canonical_json_bytes
+except ModuleNotFoundError:  # quant_strategy_plugins retired
+    def canonical_json_bytes(payload: object) -> bytes:
+        return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 from .tqqq_core_only_p1_binding import P2_V5_CONTRACT, verify_tqqq_core_only_input_root
 from .tqqq_p2_v6_plugin_observe import (

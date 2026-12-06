@@ -6,8 +6,27 @@ from typing import Any
 
 import pandas as pd
 
-from quant_strategy_plugins.artifacts import write_json
-from quant_strategy_plugins.crisis_response_shadow_plugin import flatten_for_csv
+import json
+
+
+def write_json(path: str | Path, payload: object) -> Path:
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+    return target
+
+
+def flatten_for_csv(payload: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:
+    flattened: dict[str, Any] = {}
+    for key, value in payload.items():
+        column = f"{prefix}_{key}" if prefix else str(key)
+        if isinstance(value, Mapping):
+            flattened.update(flatten_for_csv(value, column))
+        elif isinstance(value, (list, tuple)):
+            flattened[column] = json.dumps(list(value), ensure_ascii=False)
+        else:
+            flattened[column] = value
+    return flattened
 
 
 PLUGIN_IBIT_ZSCORE_EXIT = "ibit_zscore_exit"

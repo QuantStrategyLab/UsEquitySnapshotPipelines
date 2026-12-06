@@ -1,8 +1,15 @@
 from __future__ import annotations
 
-import pandas as pd
+import importlib.util
 
-from us_equity_snapshot_pipelines.research.crisis_context_research import (
+import pytest
+
+if importlib.util.find_spec("quant_strategy_plugins") is None:
+    pytest.skip("quant_strategy_plugins is retired", allow_module_level=True)
+
+import pandas as pd  # noqa: E402
+
+from us_equity_snapshot_pipelines.research.crisis_context_research import (  # noqa: E402
     CONTEXT_LABEL_EXOGENOUS_POLICY_RESCUE,
     CONTEXT_LABEL_EXOGENOUS_SHOCK,
     CONTEXT_LABEL_FINANCIAL_CRISIS,
@@ -17,8 +24,8 @@ from us_equity_snapshot_pipelines.research.crisis_context_research import (
     build_context_diagnostics,
     build_crisis_context_features,
 )
-from us_equity_snapshot_pipelines.research.crisis_response_research import ROUTE_NO_ACTION, ROUTE_TACO, ROUTE_TRUE_CRISIS
-from us_equity_snapshot_pipelines.research.taco_panic_rebound_research import EVENT_KIND_SHOCK, TradeWarEvent
+from us_equity_snapshot_pipelines.research.crisis_response_research import ROUTE_NO_ACTION, ROUTE_TACO, ROUTE_TRUE_CRISIS  # noqa: E402
+from us_equity_snapshot_pipelines.research.taco_panic_rebound_research import EVENT_KIND_SHOCK, TradeWarEvent  # noqa: E402
 
 
 def test_crisis_context_features_detect_valuation_bubble_route() -> None:

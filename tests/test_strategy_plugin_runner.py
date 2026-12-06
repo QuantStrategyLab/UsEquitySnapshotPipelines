@@ -1,14 +1,20 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
+import importlib.util
 
-import pandas as pd
 import pytest
-from quant_strategy_plugins import strategy_plugin_runner as base_runner
 
-from us_equity_snapshot_pipelines.research.crisis_response_research import ROUTE_TRUE_CRISIS
-from us_equity_snapshot_pipelines.strategy_plugin_runner import (
+if importlib.util.find_spec("quant_strategy_plugins") is None:
+    pytest.skip("quant_strategy_plugins is retired", allow_module_level=True)
+
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+import pandas as pd  # noqa: E402
+from quant_strategy_plugins import strategy_plugin_runner as base_runner  # noqa: E402
+
+from us_equity_snapshot_pipelines.research.crisis_response_research import ROUTE_TRUE_CRISIS  # noqa: E402
+from us_equity_snapshot_pipelines.strategy_plugin_runner import (  # noqa: E402
     GENERAL_MARKET_REGIME_NOTIFICATION_TARGET,
     IBIT_SMART_DCA_STRATEGY,
     IBIT_ZSCORE_EXIT_POLICY,

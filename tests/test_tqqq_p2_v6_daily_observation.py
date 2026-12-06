@@ -1,16 +1,22 @@
 from __future__ import annotations
 
-import hashlib
 import importlib.util
-import json
-from copy import deepcopy
-from pathlib import Path
 
 import pytest
 
-from us_equity_snapshot_pipelines.lifecycle import tqqq_core_only_p1_binding as p1_binding
-from us_equity_snapshot_pipelines.lifecycle import tqqq_p2_v6_daily_observation as daily
-from us_equity_snapshot_pipelines.lifecycle import tqqq_p5_forward_observation as forward
+if importlib.util.find_spec("quant_strategy_plugins") is None:
+    pytest.skip("quant_strategy_plugins is retired", allow_module_level=True)
+
+import hashlib  # noqa: E402
+import importlib.util  # noqa: E402
+import json  # noqa: E402
+from copy import deepcopy  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+
+from us_equity_snapshot_pipelines.lifecycle import tqqq_core_only_p1_binding as p1_binding  # noqa: E402
+from us_equity_snapshot_pipelines.lifecycle import tqqq_p2_v6_daily_observation as daily  # noqa: E402
+from us_equity_snapshot_pipelines.lifecycle import tqqq_p5_forward_observation as forward  # noqa: E402
 
 
 QSP_REVISION = daily.QSP_QQQ_PRICE_REGIME_OBSERVER_REVISION

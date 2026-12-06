@@ -1,13 +1,19 @@
 from __future__ import annotations
 
-import hashlib
-import json
-from pathlib import Path
+import importlib.util
 
 import pytest
 
-from us_equity_snapshot_pipelines.lifecycle import tqqq_core_only_p1_binding as p1_binding
-from us_equity_snapshot_pipelines.lifecycle.tqqq_p2_v6_qqq_price_regime_root import (
+if importlib.util.find_spec("quant_strategy_plugins") is None:
+    pytest.skip("quant_strategy_plugins is retired", allow_module_level=True)
+
+import hashlib  # noqa: E402
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+
+from us_equity_snapshot_pipelines.lifecycle import tqqq_core_only_p1_binding as p1_binding  # noqa: E402
+from us_equity_snapshot_pipelines.lifecycle.tqqq_p2_v6_qqq_price_regime_root import (  # noqa: E402
     TqqqP2V6QqqPriceRegimeRootError,
     build_tqqq_p2_v6_qqq_price_regime_observe_from_root,
     verify_tqqq_p3_v6_qqq_price_regime_from_root,

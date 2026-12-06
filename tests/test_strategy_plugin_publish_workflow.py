@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import io
 import re
@@ -109,9 +110,12 @@ def test_strategy_plugin_dependency_supports_market_regime_control() -> None:
     assert len(qpk_refs) == 1
     strategy_refs = re.findall(r"UsEquityStrategies\.git@([0-9a-f]{40})", pyproject)
     assert len(strategy_refs) == 1
-    assert f"QuantStrategyPlugins.git@{_strategy_plugin_ref()}" in pyproject
+    assert "QuantStrategyPlugins.git@" not in pyproject
     assert "google-cloud-storage>=2.18" in pyproject
-    assert "QuantStrategyPlugins.git@" + "v0.1.6" not in pyproject
+
+    project = tomllib.loads(pyproject)["project"]
+    assert any(item.startswith("ai-gateway-client") for item in project["optional-dependencies"]["ai"])
+    assert not any(item.startswith("ai-gateway-client") or "[ai]" in item for item in project["dependencies"])
 
 
 def test_strategy_plugin_publish_workflow_keeps_legacy_artifact_jobs() -> None:
@@ -204,11 +208,19 @@ def test_russell_live_ledger_workflow_upload_artifact_guard() -> None:
     assert "retention-days: 7" in workflow
 
 
+@pytest.mark.skipif(
+    importlib.util.find_spec("quant_strategy_plugins") is None,
+    reason="quant_strategy_plugins is retired",
+)
 def test_installed_strategy_plugin_revision_matches_manifest() -> None:
     source = json.loads(distribution("quant-strategy-plugins").read_text("direct_url.json"))
     assert source["vcs_info"]["commit_id"] == _strategy_plugin_ref()
 
 
+@pytest.mark.skipif(
+    importlib.util.find_spec("quant_strategy_plugins") is None,
+    reason="quant_strategy_plugins is retired",
+)
 @pytest.mark.parametrize("plugin", ["crisis", "taco"])
 def test_installed_sdk_keeps_plugin_ai_optional_and_advisory(monkeypatch, plugin):
     from ai_gateway_client import gateway_client
@@ -286,6 +298,10 @@ def test_installed_sdk_keeps_plugin_ai_optional_and_advisory(monkeypatch, plugin
         assert payload.get(key) == original.get(key)
 
 
+@pytest.mark.skipif(
+    importlib.util.find_spec("quant_strategy_plugins") is None,
+    reason="quant_strategy_plugins is retired",
+)
 @pytest.mark.parametrize("plugin", ["crisis", "taco"])
 @pytest.mark.parametrize("status,confidence", [
     ("ok", "nan"), ("ok", "inf"), ("ok", "-inf"), ("ok", None),
