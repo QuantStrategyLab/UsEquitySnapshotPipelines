@@ -1,16 +1,22 @@
 from __future__ import annotations
 
-import hashlib
-import json
-from copy import deepcopy
-from datetime import date, timedelta
-from pathlib import Path
+import importlib.util
 
 import pytest
-from quant_strategy_plugins.plugin_signal_envelope_v2 import build_signal_envelope, payload_sha256
 
-from us_equity_snapshot_pipelines.lifecycle import tqqq_core_only_p1_binding as p1_binding
-from us_equity_snapshot_pipelines.lifecycle.tqqq_p2_v6_plugin_observe import (
+if importlib.util.find_spec("quant_strategy_plugins") is None:
+    pytest.skip("quant_strategy_plugins is retired", allow_module_level=True)
+
+import hashlib  # noqa: E402
+import json  # noqa: E402
+from copy import deepcopy  # noqa: E402
+from datetime import date, timedelta  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from quant_strategy_plugins.plugin_signal_envelope_v2 import build_signal_envelope, payload_sha256  # noqa: E402
+
+from us_equity_snapshot_pipelines.lifecycle import tqqq_core_only_p1_binding as p1_binding  # noqa: E402
+from us_equity_snapshot_pipelines.lifecycle.tqqq_p2_v6_plugin_observe import (  # noqa: E402
     OBSERVE_ONLY_MODE,
     P2_V6_PLUGIN_OBSERVE_CANDIDATE_ID,
     P3_V6_PLUGIN_OBSERVE_EVIDENCE_SCHEMA_VERSION,

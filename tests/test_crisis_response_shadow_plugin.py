@@ -1,17 +1,24 @@
 from __future__ import annotations
 
-import json
+import importlib.util
 
-import pandas as pd
+import pytest
 
-from us_equity_snapshot_pipelines.research.crisis_response_research import ROUTE_NO_ACTION, ROUTE_TRUE_CRISIS
-from us_equity_snapshot_pipelines.research.crisis_response_shadow_plugin import (
+if importlib.util.find_spec("quant_strategy_plugins") is None:
+    pytest.skip("quant_strategy_plugins is retired", allow_module_level=True)
+
+import json  # noqa: E402
+
+import pandas as pd  # noqa: E402
+
+from us_equity_snapshot_pipelines.research.crisis_response_research import ROUTE_NO_ACTION, ROUTE_TRUE_CRISIS  # noqa: E402
+from us_equity_snapshot_pipelines.research.crisis_response_shadow_plugin import (  # noqa: E402
     SCHEMA_VERSION,
     build_crisis_response_shadow_signal,
     main,
     write_crisis_response_shadow_outputs,
 )
-from us_equity_snapshot_pipelines.research.taco_panic_rebound_research import EVENT_KIND_SHOCK, TradeWarEvent
+from us_equity_snapshot_pipelines.research.taco_panic_rebound_research import EVENT_KIND_SHOCK, TradeWarEvent  # noqa: E402
 
 
 def _financial_crisis_prices() -> pd.DataFrame:

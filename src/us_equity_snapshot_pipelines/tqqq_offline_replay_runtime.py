@@ -26,7 +26,6 @@ _LOCKED_VCS_SOURCE = re.compile(
 )
 _REQUIRED_REPOSITORIES = {
     "quant-platform-kit": "QuantPlatformKit",
-    "quant-strategy-plugins": "QuantStrategyPlugins",
     "us-equity-strategies": "UsEquityStrategies",
 }
 
