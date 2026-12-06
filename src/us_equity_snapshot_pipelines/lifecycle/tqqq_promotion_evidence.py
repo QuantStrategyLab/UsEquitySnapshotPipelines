@@ -27,12 +27,22 @@ from quant_platform_kit.strategy_lifecycle.evidence_package_v2 import (
     canonical_evidence_package_v2_bytes,
     validate_strategy_evidence_payload,
 )
-from quant_strategy_plugins.benchmark_drawdown_guard import (
-    build_benchmark_drawdown_guard_signal,
-)
-from quant_strategy_plugins.market_regime_control_plugin import (
-    build_market_regime_control_signal,
-)
+try:
+    from quant_strategy_plugins.benchmark_drawdown_guard import (
+        build_benchmark_drawdown_guard_signal,
+    )
+    from quant_strategy_plugins.market_regime_control_plugin import (
+        build_market_regime_control_signal,
+    )
+except ModuleNotFoundError:  # quant_strategy_plugins retired
+    def _retired_qsp(*_args: object, **_kwargs: object) -> object:
+        raise RuntimeError(
+            "quant_strategy_plugins has been retired and is unavailable; "
+            "legacy TQQQ guard replay requires an archived plugin environment."
+        )
+
+    build_benchmark_drawdown_guard_signal = _retired_qsp
+    build_market_regime_control_signal = _retired_qsp
 from us_equity_strategies.entrypoints import (
     _build_tqqq_growth_income_decision,
     build_tqqq_core_only_p2_benchmark_guard_research_decision,

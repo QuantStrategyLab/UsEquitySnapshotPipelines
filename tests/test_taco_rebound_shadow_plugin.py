@@ -1,11 +1,18 @@
 from __future__ import annotations
 
-import json
+import importlib.util
 
-import pandas as pd
+import pytest
 
-from us_equity_snapshot_pipelines.research.taco_panic_rebound_research import EVENT_KIND_SOFTENING, TradeWarEvent
-from us_equity_snapshot_pipelines.research.taco_rebound_shadow_plugin import (
+if importlib.util.find_spec("quant_strategy_plugins") is None:
+    pytest.skip("quant_strategy_plugins is retired", allow_module_level=True)
+
+import json  # noqa: E402
+
+import pandas as pd  # noqa: E402
+
+from us_equity_snapshot_pipelines.research.taco_panic_rebound_research import EVENT_KIND_SOFTENING, TradeWarEvent  # noqa: E402
+from us_equity_snapshot_pipelines.research.taco_rebound_shadow_plugin import (  # noqa: E402
     ACTION_NOTIFY_MANUAL_REVIEW,
     ROUTE_TACO_REBOUND,
     build_taco_rebound_shadow_signal,
