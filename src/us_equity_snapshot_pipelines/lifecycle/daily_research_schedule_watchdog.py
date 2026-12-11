@@ -6,13 +6,17 @@ It never infers that P1 was accepted or that P3 produced a promotable result.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Mapping, Sequence
 
 
 SCHEDULE_WATCHDOG_SCHEMA = "qsl.daily-research-schedule-watchdog.v1"
 WATCHDOG_OBSERVED = "OBSERVED"
 WATCHDOG_PARKED = "PARKED"
+# GitHub can start scheduled runs many hours late, so a run is attributed to the
+# UTC date of its cron slot: created_at minus the earliest cron time of the slot.
+RESEARCH_SLOT_START_UTC_MINUTES = 2 * 60 + 30
+WATCHDOG_SLOT_START_UTC_MINUTES = 11 * 60 + 20
 
 
 class DailyResearchScheduleWatchdogError(ValueError):
@@ -23,11 +27,12 @@ def _fail(reason: str) -> None:
     raise DailyResearchScheduleWatchdogError(reason)
 
 
-def _utc_date(value: object, *, field: str) -> str:
+def _utc_date(value: object, *, field: str, slot_start_utc_minutes: int = 0) -> str:
     if not isinstance(value, str) or not value:
         _fail(f"invalid_{field}")
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00")).date().isoformat()
+        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return (moment - timedelta(minutes=slot_start_utc_minutes)).date().isoformat()
     except ValueError as exc:
         raise DailyResearchScheduleWatchdogError(f"invalid_{field}") from exc
 
@@ -41,11 +46,16 @@ def _expected_date(value: object) -> str:
         raise DailyResearchScheduleWatchdogError("invalid_expected_utc_date") from exc
 
 
-def _run_summary(value: Mapping[str, Any], *, expected_utc_date: str) -> dict[str, object] | None:
+def _run_summary(
+    value: Mapping[str, Any],
+    *,
+    expected_utc_date: str,
+    slot_start_utc_minutes: int,
+) -> dict[str, object] | None:
     if value.get("event") != "schedule":
         return None
     created_at = value.get("created_at")
-    if _utc_date(created_at, field="created_at") != expected_utc_date:
+    if _utc_date(created_at, field="created_at", slot_start_utc_minutes=slot_start_utc_minutes) != expected_utc_date:
         return None
     run_id = value.get("id")
     if not isinstance(run_id, int) or run_id <= 0:
@@ -69,6 +79,7 @@ def assess_scheduled_research_workflow(
     workflow_id: str,
     workflow_runs_response: object,
     expected_utc_date: str,
+    slot_start_utc_minutes: int = RESEARCH_SLOT_START_UTC_MINUTES,
 ) -> dict[str, object]:
     """Return a sanitized, fail-closed availability record for one workflow."""
 
@@ -85,7 +96,11 @@ def assess_scheduled_research_workflow(
     for raw_run in raw_runs:
         if not isinstance(raw_run, Mapping):
             _fail("invalid_workflow_run")
-        summary = _run_summary(raw_run, expected_utc_date=expected)
+        summary = _run_summary(
+            raw_run,
+            expected_utc_date=expected,
+            slot_start_utc_minutes=slot_start_utc_minutes,
+        )
         if summary is not None:
             matching.append(summary)
 
@@ -139,6 +154,7 @@ def _assess_scheduled_watchdog_heartbeat(
         workflow_id="daily-research-schedule-watchdog",
         workflow_runs_response=workflow_runs_response,
         expected_utc_date=expected_utc_date,
+        slot_start_utc_minutes=WATCHDOG_SLOT_START_UTC_MINUTES,
     )
     run = result.get("run")
     if (

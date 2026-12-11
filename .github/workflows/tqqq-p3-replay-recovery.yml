@@ -51,7 +51,22 @@ jobs:
           all_objects="$metadata_root/objects.txt"
           status_objects="$metadata_root/status-objects.txt"
           candidate_plans="$metadata_root/candidate-plans.txt"
+          # The prefix has a 7-day lifecycle and is empty after a week of parked P1 runs;
+          # an empty prefix means nothing to recover, any other listing error still fails.
+          set +e
+          exec 3>&2 2> "$metadata_root/ls.err"
           gcloud storage ls --recursive gs://qsl-runtime-logs-shared/tqqq-p1-p3 > "$all_objects"
+          ls_status=$?
+          exec 2>&3 3>&-
+          set -e
+          if [ "$ls_status" -ne 0 ]; then
+            if grep -q "matched no objects" "$metadata_root/ls.err"; then
+              : > "$all_objects"
+            else
+              cat "$metadata_root/ls.err" >&2
+              exit 1
+            fi
+          fi
           awk '/\/daily-research-status\.json$/' "$all_objects" > "$status_objects"
           : > "$candidate_plans"
           while IFS= read -r status_object; do

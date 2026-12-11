@@ -268,3 +268,33 @@ def test_cli_never_exposes_input_error(tmp_path) -> None:
         "schema_version": "qsl.daily-research-schedule-watchdog.v1",
         "status": "PARKED",
     }
+
+
+def test_delayed_scheduled_runs_count_toward_their_cron_slot() -> None:
+    research = {
+        "workflow_runs": [
+            {"id": 11, "event": "schedule", "status": "completed", "conclusion": "success",
+             "created_at": "2026-12-11T01:40:00Z"},
+        ]
+    }
+    result = assess_scheduled_research_workflow(
+        workflow_id="tqqq-p1-p3-daily-research",
+        workflow_runs_response=research,
+        expected_utc_date="2026-12-10",
+    )
+    assert result["reason_code"] == "SCHEDULED_RUN_SUCCEEDED"
+
+    watchdog = {
+        "workflow_runs": [
+            {"id": 12, "event": "schedule", "status": "completed", "conclusion": "success",
+             "created_at": "2026-12-10T01:30:24Z"},
+        ]
+    }
+    summary = build_daily_research_schedule_watchdog_summary(
+        expected_utc_date="2026-12-10",
+        tqqq_workflow_runs_response={"workflow_runs": []},
+        soxl_workflow_runs_response={"workflow_runs": []},
+        additional_workflow_checks={"daily-research-schedule-watchdog": ("2026-12-09", watchdog)},
+    )
+    heartbeat = summary["workflows"][-1]
+    assert heartbeat["reason_code"] == "SCHEDULED_RUN_SUCCEEDED"
