@@ -14,7 +14,7 @@ on:
       output_prefix:
         description: GCS prefix for refreshed source inputs.
         required: false
-        default: gs://qsl-runtime-logs-shared/strategy-artifacts/us_equity/inputs/r1000_official_monthly_v2_alias
+        default: ""
         type: string
       universe_start:
         description: Earliest iShares monthly universe snapshot request date.
@@ -84,7 +84,7 @@ jobs:
       GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID }}
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT: ${{ secrets.GCP_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
-      OUTPUT_PREFIX: ${{ inputs.output_prefix || 'gs://qsl-runtime-logs-shared/strategy-artifacts/us_equity/inputs/r1000_official_monthly_v2_alias' }}
+      OUTPUT_PREFIX: ${{ inputs.output_prefix || format('gs://{0}/strategy-artifacts/us_equity/inputs/r1000_official_monthly_v2_alias', secrets.QSL_DIGEST_BUCKET) }}
       EXECUTE_PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.execute_publish }}
       UNIVERSE_START: ${{ inputs.universe_start || '2018-01-01' }}
       UNIVERSE_END: ${{ inputs.universe_end }}

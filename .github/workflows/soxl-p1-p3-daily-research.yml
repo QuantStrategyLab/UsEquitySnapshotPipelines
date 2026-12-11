@@ -161,7 +161,7 @@ jobs:
         run: |
           set -euo pipefail
           root="${RUNNER_TEMP}/soxl-daily-research/p1-root"
-          destination="gs://qsl-runtime-logs-shared/soxl-p1-p3/${MANIFEST_SHA256}"
+          destination="gs://${{ secrets.QSL_DIGEST_BUCKET }}/soxl-p1-p3/${MANIFEST_SHA256}"
           if gcloud storage ls "${destination}/p1-complete.json" >/dev/null 2>&1; then
             exit 1
           fi
@@ -224,7 +224,7 @@ jobs:
         run: |
           set -euo pipefail
           root="${RUNNER_TEMP}/soxl-daily-research/decision-price-series"
-          destination="gs://qsl-runtime-logs-shared/decision-data-projections/v1/us_equity/soxl_soxx_trend_income/${PROJECTION_MANIFEST_SHA256}"
+          destination="gs://${{ secrets.QSL_DIGEST_BUCKET }}/decision-data-projections/v1/us_equity/soxl_soxx_trend_income/${PROJECTION_MANIFEST_SHA256}"
           if gcloud storage ls "${destination}/" >/dev/null 2>&1; then
             printf 'DECISION_DATA_PROJECTION_STATUS=PARKED\n' >> "$GITHUB_STEP_SUMMARY"
             printf 'status=PARKED\n' >> "$GITHUB_OUTPUT"
@@ -305,7 +305,7 @@ jobs:
           set -euo pipefail
           root="${RUNNER_TEMP}/soxl-daily-research/p3-input"
           completion="${RUNNER_TEMP}/soxl-daily-research/p1-complete.json"
-          source="gs://qsl-runtime-logs-shared/soxl-p1-p3/${MANIFEST_SHA256}"
+          source="gs://${{ secrets.QSL_DIGEST_BUCKET }}/soxl-p1-p3/${MANIFEST_SHA256}"
           mkdir -p "$root"
           chmod 700 "$root"
           gcloud storage cp --quiet "$source/binding.json" "$source/bars.json" "$source/manifest.json" "$root/" >/dev/null

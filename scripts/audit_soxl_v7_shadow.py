@@ -10,7 +10,7 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-BUCKET = "qsl-runtime-logs-shared"
+BUCKET = os.environ.get("QSL_RUNTIME_BUCKET", "")
 PREFIX = "strategy-lifecycle/v1/us_equity/soxl-v7-nonlive-forward/"
 COMPLETION = "strategy-lifecycle/v1/us_equity/soxl-v7-research-review/completed-review.json"
 CANDIDATE = "soxl_soxx_core_only_p2_v7_longterm_compounding_cash_reserve"

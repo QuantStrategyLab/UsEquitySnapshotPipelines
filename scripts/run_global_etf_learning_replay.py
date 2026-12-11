@@ -29,7 +29,7 @@ from acquire_global_etf_learning_inputs_alpaca import (  # noqa: E402
     _expected_xnys_sessions,
 )
 
-BUCKET = "qsl-runtime-logs-shared"
+BUCKET = os.environ.get("QSL_RUNTIME_BUCKET", "")
 INPUT_OBJECT = "global-etf-learning/2017-2024/20260916/bars.json"
 OUTPUT_OBJECT = "global-etf-learning/2017-2024/20260916/learning-replay.json"
 INPUT_GENERATION = "1789552505861428"

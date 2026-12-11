@@ -134,7 +134,7 @@ jobs:
         run: |
           set -euo pipefail
           root="${RUNNER_TEMP}/tqqq-v9-benchmark-guard/p1-root"
-          dest="gs://qsl-runtime-logs-shared/tqqq-p1-p3/${MANIFEST_SHA256}"
+          dest="gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
           gcloud storage ls "$dest/" >/dev/null 2>&1 && exit 1
           gcloud storage cp --quiet --no-clobber "$root/binding.json" "$root/bars.json" "$root/assurance.json" "$root/manifest.json" "$dest/" >/dev/null
       - name: Run offline V9 P3 and write only sanitized evidence metadata
@@ -231,7 +231,7 @@ jobs:
         run: |
           set -euo pipefail
           status_path="${RUNNER_TEMP}/tqqq-v9-benchmark-guard/p3-status.json"
-          destination="gs://qsl-runtime-logs-shared/tqqq-p1-p3/${MANIFEST_SHA256}"
+          destination="gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
           gcloud storage cp --quiet --no-clobber "$status_path" "${destination}/tqqq-v9-p3-status.json" >/dev/null
           index_path="${RUNNER_TEMP}/tqqq-v9-benchmark-guard/p3-evidence-index.json"
           if [ -f "$index_path" ]; then

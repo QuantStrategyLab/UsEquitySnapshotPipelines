@@ -47,7 +47,7 @@ def test_tqqq_workflow_uses_scoped_alpaca_headers_and_one_shot_p1_to_p3_path() -
     assert "--api-key" not in workflow
     assert "--api-secret" not in workflow
     assert "--no-clobber" in workflow
-    assert "gs://qsl-runtime-logs-shared/tqqq-p1-p3" in workflow
+    assert "gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3" in workflow
     assert "verify_tqqq_core_only_input_root" in workflow
     assert "Build validated P1 completion marker" in workflow
     assert "p1-complete.json" in workflow
