@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           root="${RUNNER_TEMP}/tqqq-p3-fingerprint/input"
-          source="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${INPUT_MANIFEST_SHA256}"
+          source="gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3/${INPUT_MANIFEST_SHA256}"
           mkdir -p "$root"
           chmod 700 "$root"
           gcloud storage cp --quiet "$source/binding.json" "$source/bars.json" "$source/manifest.json" "$root/" >/dev/null

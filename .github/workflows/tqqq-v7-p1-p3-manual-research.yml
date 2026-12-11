@@ -200,7 +200,7 @@ jobs:
         run: |
           set -euo pipefail
           root="${RUNNER_TEMP}/tqqq-v7-manual-research/p1-root"
-          destination="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
+          destination="gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
           if gcloud storage ls "${destination}/" >/dev/null 2>&1; then
             exit 1
           fi
@@ -260,7 +260,7 @@ jobs:
           root="${RUNNER_TEMP}/tqqq-v7-manual-research/p3-input"
           mkdir -p "$root"
           chmod 700 "$root"
-          source="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
+          source="gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
           gcloud storage cp --quiet "$source/binding.json" "$source/bars.json" "$source/manifest.json" "$root/" >/dev/null
           ROOT="$root" uv run --no-sync python - <<'PY'
           import os
@@ -350,7 +350,7 @@ jobs:
         run: |
           set -euo pipefail
           status_path="${RUNNER_TEMP}/tqqq-v7-manual-research/p3-status.json"
-          destination="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
+          destination="gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
           gcloud storage cp --quiet --no-clobber "$status_path" "${destination}/tqqq-v7-p3-status.json" >/dev/null
           index_path="${RUNNER_TEMP}/tqqq-v7-manual-research/p3-evidence-index.json"
           if [ -f "$index_path" ]; then

@@ -233,7 +233,7 @@ jobs:
           set -euo pipefail
           root="${RUNNER_TEMP}/tqqq-daily-research/p1-root"
           health_path="${RUNNER_TEMP}/tqqq-daily-research/p1-health.json"
-          destination="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
+          destination="gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
           if gcloud storage ls "${destination}/" >/dev/null 2>&1; then
             exit 1
           fi
@@ -299,7 +299,7 @@ jobs:
         run: |
           set -euo pipefail
           root="${RUNNER_TEMP}/tqqq-daily-research/decision-price-series"
-          destination="gs://${{ vars.QSL_RUNTIME_BUCKET }}/decision-data-projections/v1/us_equity/tqqq_growth_income/${PROJECTION_MANIFEST_SHA256}"
+          destination="gs://${{ secrets.QSL_DIGEST_BUCKET }}/decision-data-projections/v1/us_equity/tqqq_growth_income/${PROJECTION_MANIFEST_SHA256}"
           if gcloud storage ls "${destination}/" >/dev/null 2>&1; then
             printf 'DECISION_DATA_PROJECTION_STATUS=PARKED\n' >> "$GITHUB_STEP_SUMMARY"
             printf 'status=PARKED\n' >> "$GITHUB_OUTPUT"
@@ -385,7 +385,7 @@ jobs:
           root="${RUNNER_TEMP}/tqqq-daily-research/p3-input"
           mkdir -p "$root"
           chmod 700 "$root"
-          source="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
+          source="gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
           gcloud storage cp --quiet "$source/binding.json" "$source/bars.json" "$source/manifest.json" "$root/" >/dev/null
           chmod 700 "$root"
           ROOT="$root" uv run --no-sync python - <<'PY'
@@ -490,7 +490,7 @@ jobs:
         run: |
           set -euo pipefail
           status_path="${RUNNER_TEMP}/tqqq-daily-research/daily-research-status.json"
-          destination="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}/daily-research-status.json"
+          destination="gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}/daily-research-status.json"
           gcloud storage cp --quiet --no-clobber "$status_path" "$destination" >/dev/null
           printf 'P3_DAILY_STATUS_UPLOAD=CREATE_ONLY_COMPLETE\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Upload sanitized P3 terminal status
@@ -551,7 +551,7 @@ jobs:
         run: |
           set -euo pipefail
           observation_path="${RUNNER_TEMP}/tqqq-daily-research/p5-forward-observation.v1.json"
-          destination="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/forward-observations/v1/${DATE_CUTOFF}.json"
+          destination="gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3/forward-observations/v1/${DATE_CUTOFF}.json"
           if gcloud storage ls "$destination" >/dev/null 2>&1; then
             exit 1
           fi

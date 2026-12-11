@@ -100,7 +100,7 @@ jobs:
           MANIFEST_SHA256: ${{ steps.p1.outputs.manifest_sha256 }}
         run: |
           set -euo pipefail
-          root="${RUNNER_TEMP}/tqqq-v8-free-ohlcv/p1-root"; dest="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
+          root="${RUNNER_TEMP}/tqqq-v8-free-ohlcv/p1-root"; dest="gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
           gcloud storage ls "$dest/" >/dev/null 2>&1 && exit 1
           gcloud storage cp --quiet --no-clobber "$root/binding.json" "$root/bars.json" "$root/assurance.json" "$root/manifest.json" "$dest/" >/dev/null
       - name: Run offline V8 P3 and write only sanitized evidence metadata
@@ -232,7 +232,7 @@ jobs:
         run: |
           set -euo pipefail
           status_path="${RUNNER_TEMP}/tqqq-v8-free-ohlcv/p3-status.json"
-          destination="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
+          destination="gs://${{ secrets.QSL_DIGEST_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
           gcloud storage cp --quiet --no-clobber "$status_path" "${destination}/tqqq-v8-p3-status.json" >/dev/null
           index_path="${RUNNER_TEMP}/tqqq-v8-free-ohlcv/p3-evidence-index.json"
           if [ -f "$index_path" ]; then
