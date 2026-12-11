@@ -42,14 +42,20 @@ jobs:
       - name: Report late, missing, or failed scheduled research
         run: |
           set -euo pipefail
-          current_weekday="$(date -u +%u)"
-          if [ "$current_weekday" = '2' ]; then
-            watchdog_expected_date="$(date -u -d '3 days ago' +%F)"
-          else
-            watchdog_expected_date="$(date -u -d '1 day ago' +%F)"
-          fi
+          # GitHub can start scheduled runs many hours late. Anchor to the slot this
+          # run was scheduled for (11:20 UTC, Tue--Sat), not to the wall-clock date,
+          # so a run delayed past midnight does not demand research that is not due yet.
+          slot_date() {
+            local d="$1"
+            while [ "$(date -u -d "$d" +%u)" -lt 2 ] || [ "$(date -u -d "$d" +%u)" -gt 6 ]; do
+              d="$(date -u -d "$d -1 day" +%F)"
+            done
+            printf '%s' "$d"
+          }
+          expected_date="$(slot_date "$(date -u -d '11 hours 20 minutes ago' +%F)")"
+          watchdog_expected_date="$(slot_date "$(date -u -d "$expected_date -1 day" +%F)")"
           uv run --no-sync python scripts/check_daily_research_schedule_watchdog.py \
-            --expected-utc-date "$(date -u +%F)" \
+            --expected-utc-date "$expected_date" \
             --tqqq-workflow-runs "$RUNNER_TEMP/tqqq-scheduled-runs.json" \
             --soxl-workflow-runs "$RUNNER_TEMP/soxl-scheduled-runs.json" \
             --soxl-v7-workflow-runs "$RUNNER_TEMP/soxl-v7-scheduled-runs.json" \
