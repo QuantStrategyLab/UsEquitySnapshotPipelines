@@ -24,7 +24,7 @@ from us_equity_snapshot_pipelines.lifecycle.russell_research_runner import (
     RussellResearchRunner,
 )
 
-BUCKET = "qsl-runtime-logs-shared"
+BUCKET = os.environ.get("QSL_RUNTIME_BUCKET", "")
 OBJECT = "strategy-artifacts/us_equity/russell_top50_leader_rotation_staging/candidates/33473013774-1/russell_top50_leader_rotation_feature_snapshot_latest.csv"
 GENERATION = "1788239901963544"
 FEATURE_SHA256 = "493f5ff986e1d421a36e20efefc5ecef0142b01c2cca8a139942e73ee7480967"

@@ -142,7 +142,7 @@ jobs:
         run: |
           set -euo pipefail
           root="${RUNNER_TEMP}/tqqq-p1-p3/p1-root"
-          destination="gs://qsl-runtime-logs-shared/tqqq-p1-p3/${MANIFEST_SHA256}"
+          destination="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
           if gcloud storage ls "${destination}/" >/dev/null 2>&1; then
             exit 1
           fi
@@ -211,7 +211,7 @@ jobs:
           completion_path="${RUNNER_TEMP}/tqqq-p1-p3/p1-complete.json"
           mkdir -p "$root"
           chmod 700 "$root"
-          source="gs://qsl-runtime-logs-shared/tqqq-p1-p3/${MANIFEST_SHA256}"
+          source="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
           gcloud storage cp --quiet "$source/binding.json" "$source/bars.json" "$source/manifest.json" "$root/" >/dev/null
           gcloud storage cp --quiet "$source/p1-complete.json" "$completion_path" >/dev/null
           chmod 700 "$root"
@@ -356,7 +356,7 @@ jobs:
           INDEX_PATH: ${{ steps.evidence-index.outputs.path }}
         run: |
           set -euo pipefail
-          destination="gs://qsl-runtime-logs-shared/tqqq-p1-p3/${P1_MANIFEST_SHA256}/p3-evidence-index/${P3_EVIDENCE_SHA256}.json"
+          destination="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${P1_MANIFEST_SHA256}/p3-evidence-index/${P3_EVIDENCE_SHA256}.json"
           if gcloud storage ls "$destination" >/dev/null 2>&1; then
             exit 1
           fi

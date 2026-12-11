@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
-BUCKET = "qsl-runtime-logs-shared"
+BUCKET = os.environ.get("QSL_RUNTIME_BUCKET", "")
 PREFIX = "strategy-lifecycle/v1/us_equity/soxl-v7-research-review"
 
 

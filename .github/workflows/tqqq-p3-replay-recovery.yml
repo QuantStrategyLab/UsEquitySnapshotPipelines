@@ -51,7 +51,7 @@ jobs:
           all_objects="$metadata_root/objects.txt"
           status_objects="$metadata_root/status-objects.txt"
           candidate_plans="$metadata_root/candidate-plans.txt"
-          gcloud storage ls --recursive gs://qsl-runtime-logs-shared/tqqq-p1-p3 > "$all_objects"
+          gcloud storage ls --recursive gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3 > "$all_objects"
           awk '/\/daily-research-status\.json$/' "$all_objects" > "$status_objects"
           : > "$candidate_plans"
           while IFS= read -r status_object; do
@@ -153,7 +153,7 @@ jobs:
           root="${RUNNER_TEMP}/tqqq-p3-recovery/p3-input"
           mkdir -p "$root"
           chmod 700 "$root"
-          source="gs://qsl-runtime-logs-shared/tqqq-p1-p3/${MANIFEST_SHA256}"
+          source="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}"
           gcloud storage cp --quiet "$source/binding.json" "$source/bars.json" "$source/manifest.json" "$root/" >/dev/null
           ROOT="$root" EXPECTED_MANIFEST_SHA256="$MANIFEST_SHA256" uv run --no-sync python - <<'PY'
           import os
@@ -248,7 +248,7 @@ jobs:
         run: |
           set -euo pipefail
           source_path="${RUNNER_TEMP}/tqqq-p3-recovery/p3-recovery-record.v1.json"
-          destination="gs://qsl-runtime-logs-shared/tqqq-p1-p3/${MANIFEST_SHA256}/p3-recovery-record.v1.json"
+          destination="gs://${{ vars.QSL_RUNTIME_BUCKET }}/tqqq-p1-p3/${MANIFEST_SHA256}/p3-recovery-record.v1.json"
           gcloud storage cp --quiet --no-clobber "$source_path" "$destination" >/dev/null
           printf 'P3_RECOVERY_RECORD_UPLOAD=CREATE_ONLY_COMPLETE\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Build sanitized P3 research performance observation

@@ -90,7 +90,7 @@ jobs:
           RESTORED_COMPLETION: ${{ steps.completed_review.outputs.restored }}
         run: |
           set -euo pipefail
-          prefix="gs://qsl-runtime-logs-shared/strategy-lifecycle/v1/us_equity/soxl-v7-nonlive-forward"
+          prefix="gs://${{ vars.QSL_RUNTIME_BUCKET }}/strategy-lifecycle/v1/us_equity/soxl-v7-nonlive-forward"
           current="${prefix}/${DATE_CUTOFF}.json"
           state_dir="${RUNNER_TEMP}/soxl-v7-nonlive"
           listing="${state_dir}/prior-receipt-listing.txt"
@@ -287,7 +287,7 @@ jobs:
           set -euo pipefail
           record="${RUNNER_TEMP}/soxl-v7-nonlive/record.json"
           test -s "$record"
-          destination="gs://qsl-runtime-logs-shared/strategy-lifecycle/v1/us_equity/soxl-v7-nonlive-forward/${DATE_CUTOFF}.json"
+          destination="gs://${{ vars.QSL_RUNTIME_BUCKET }}/strategy-lifecycle/v1/us_equity/soxl-v7-nonlive-forward/${DATE_CUTOFF}.json"
           gcloud storage cp --quiet --no-clobber "$record" "$destination"
           echo "SOXL_V7_NONLIVE_RECORD=CREATE_ONLY_COMPLETE" >> "$GITHUB_STEP_SUMMARY"
       - name: Restore a missing final receipt from the immutable completed review
@@ -297,7 +297,7 @@ jobs:
           record="${RUNNER_TEMP}/soxl-v7-nonlive/record.json"
           session="$(RECORD="$record" python -c 'import json,os; print(json.load(open(os.environ["RECORD"]))["last_observed_session"])')"
           gcloud storage cp --quiet --no-clobber "$record" \
-            "gs://qsl-runtime-logs-shared/strategy-lifecycle/v1/us_equity/soxl-v7-nonlive-forward/${session}.json"
+            "gs://${{ vars.QSL_RUNTIME_BUCKET }}/strategy-lifecycle/v1/us_equity/soxl-v7-nonlive-forward/${session}.json"
       - name: Check frozen V7 research review readiness
         id: review
         if: vars.SOXL_V7_RESEARCH_REVIEW_ENABLED == 'true' && (steps.prior.outputs.already_recorded == 'true' || steps.p1.outputs.status == 'ACCEPTED')

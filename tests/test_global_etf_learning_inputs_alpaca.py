@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import math
+import os
 import socket
 from datetime import date
 from io import BytesIO
@@ -12,6 +13,7 @@ from urllib.error import HTTPError
 import pytest
 
 _SCRIPT_PATH = Path(__file__).parents[1] / "scripts" / "acquire_global_etf_learning_inputs_alpaca.py"
+os.environ.setdefault("QSL_RUNTIME_BUCKET", "example-runtime-bucket")
 _SPEC = importlib.util.spec_from_file_location("global_etf_learning_inputs_alpaca", _SCRIPT_PATH)
 assert _SPEC is not None and _SPEC.loader is not None
 module = importlib.util.module_from_spec(_SPEC)
@@ -342,7 +344,7 @@ class _StorageClient:
         self.calls = 0
 
     def bucket(self, name: str):
-        assert name == "qsl-runtime-logs-shared"
+        assert name == module._GCS_BUCKET == "example-runtime-bucket"
         self.calls += 1
         return self._bucket
 
