@@ -71,7 +71,7 @@ jobs:
       - name: Verify main CI succeeded before publish
         env:
           GH_TOKEN: ${{ github.token }}
-        uses: QuantStrategyLab/.github/actions/verify-main-ci@e21fa30a642d59356cb82ef17aa12106fbe44aa4
+        uses: QuantStrategyLab/.github/actions/verify-main-ci@16cf1879615971f943de930d092cc22258feb43c
 
   market-regime-control:
     needs: verify-main-ci
