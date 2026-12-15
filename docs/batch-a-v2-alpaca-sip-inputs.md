@@ -1,5 +1,3 @@
-English | [简体中文](batch-a-v2-alpaca-sip-inputs.zh-CN.md)
-
 # Batch A v2 Alpaca SIP Acquisition Entrypoint
 
 Audit §9.15.27 D1. This entrypoint serves `qsl.research.price_snapshot.v2` only and shares no state or compatibility layer with Global ETF learning, R3, Yahoo, `private-root`, or the v1 schema.

@@ -1,5 +1,3 @@
-English | [简体中文](soxl-isolated-research-preflight.zh-CN.md)
-
 # SOXL Isolated Research Preflight
 
 This entrypoint reads an existing private input package for isolated development research. The default mode runs preflight only; explicit development mode runs backtests without calling external models, placing orders, promoting candidates, consuming prior candidate mandates, or modifying existing packages or ledgers.

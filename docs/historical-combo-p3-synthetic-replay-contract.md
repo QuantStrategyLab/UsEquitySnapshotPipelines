@@ -1,5 +1,3 @@
-English | [简体中文](historical-combo-p3-synthetic-replay-contract.zh-CN.md)
-
 # Historical Combo P3 Synthetic Cost and OOS Replay Contract
 
 `qsl.us-equity-historical-combo-p3-synthetic-replay.v1` is an **offline test

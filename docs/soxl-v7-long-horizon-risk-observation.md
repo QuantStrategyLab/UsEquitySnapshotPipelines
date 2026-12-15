@@ -1,5 +1,3 @@
-English | [简体中文](soxl-v7-long-horizon-risk-observation.zh-CN.md)
-
 # SOXL V7 Long-Horizon Risk Observation
 
 `soxl_core_only_v7_long_horizon_risk_observation.py` converts a completed, frozen SOXL V7 P3 replay into parallel private `qsl.long_horizon_risk_observation.v1` and `qsl.long_horizon_risk_observation.v2` artifacts for `QuantRuntimeSettings`'s long-horizon compounding risk Composer.

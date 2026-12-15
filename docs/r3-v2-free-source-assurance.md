@@ -1,5 +1,3 @@
-English | [简体中文](r3-v2-free-source-assurance.zh-CN.md)
-
 # R3-v2 Free Dual-Source Full OHLCV Assurance Diagnostic
 
 R3-v2 is a standalone research diagnostic slice in this repository that compares split-adjusted daily bars between Twelve Data and Yahoo Finance for `QQQ`, `TQQQ`, `SOXX`, and `SOXL` only. It requires open, high, low, close, and volume to match across completed XNYS trading sessions; output is a sanitized diagnostic only, not a published research-input identity.

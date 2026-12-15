@@ -1,5 +1,3 @@
-English | [简体中文](historical-combo-p3-evidence-index-contract.zh-CN.md)
-
 # Historical Combo P3 Evidence Index Contract
 
 `qsl.us-equity-historical-combo-p3-evidence-index.v1` is the retained **summary

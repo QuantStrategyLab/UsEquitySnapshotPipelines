@@ -1,5 +1,3 @@
-English | [简体中文](historical-combo-p1-p3-input-contract.zh-CN.md)
-
 # Historical Combo P1 Input and P3 Pre-Verification Contract
 
 This slice connects the existing portfolio research contracts without running any
