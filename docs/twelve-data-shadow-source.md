@@ -1,5 +1,3 @@
-English | [简体中文](twelve-data-shadow-source.zh-CN.md)
-
 # Twelve Data Free Daily Shadow Source
 
 `us_equity_snapshot_pipelines.twelve_data_daily` calls Twelve Data's fixed HTTPS `time_series` daily endpoint with `interval=1day`, `adjust=all`, and fixed start/end dates. The API key is sent solely in the `Authorization: apikey ...` header and never appears in URLs, logs, diagnostics, or artifacts.

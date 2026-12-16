@@ -1,5 +1,3 @@
-English | [简体中文](r3-v2-price-only-assurance.zh-CN.md)
-
 # R3-v2 Free Dual-Source Price-Only Assurance Diagnostic
 
 R3-v2 price-only is a research diagnostic slice in this repository **independent of the full OHLCV contract**. It compares split-adjusted daily bars between Twelve Data and Yahoo Finance for `QQQ`, `TQQQ`, `SOXX`, and `SOXL`, consuming and comparing open, high, low, and close only across full completed XNYS trading sessions.

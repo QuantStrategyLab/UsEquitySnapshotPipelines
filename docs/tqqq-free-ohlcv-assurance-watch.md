@@ -1,5 +1,3 @@
-English | [简体中文](tqqq-free-ohlcv-assurance-watch.zh-CN.md)
-
 # TQQQ Free OHLCV Data Source Calibration Watch
 
 `TQQQ V9 Free OHLCV Assurance Calibration` performs three single-day, read-only cross-checks between Twelve Data and Yahoo split-adjusted daily bars after each completed US trading day: the latest completed trading day (T+0), the prior trading day (T+1), and two trading days prior (T+2). Each trading day therefore accumulates point-in-time evidence across three consecutive runs.

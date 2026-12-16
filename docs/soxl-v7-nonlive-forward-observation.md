@@ -1,5 +1,3 @@
-English | [简体中文](soxl-v7-nonlive-forward-observation.zh-CN.md)
-
 # SOXL V7 Non-Live Forward Observation
 
 `SOXL V7 Non-Live Forward Observation` runs after each fully closed XNYS trading day and emits one create-only P4 receipt for the frozen candidate

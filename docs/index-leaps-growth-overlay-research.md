@@ -1,7 +1,5 @@
 # Index LEAPS Growth Overlay Research
 
-[简体中文](../../UsEquityStrategies/docs/research/index-leaps-growth-overlay.zh-CN.md)
-
 Design note (English summary): [UsEquityStrategies/docs/research/index-leaps-growth-overlay.md](../../UsEquityStrategies/docs/research/index-leaps-growth-overlay.md)
 
 This module is a lightweight proxy research scaffold for `QQQ` / `SPY` LEAPS call overlays. It is

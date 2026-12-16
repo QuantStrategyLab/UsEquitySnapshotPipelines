@@ -1,5 +1,3 @@
-English | [简体中文](portfolio-candidate-readiness.zh-CN.md)
-
 # Portfolio Candidate Readiness Re-Evaluation (Research Only)
 
 `portfolio-candidate-readiness` is a low-frequency, sanitized re-evaluator. It

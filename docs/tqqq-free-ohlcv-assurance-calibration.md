@@ -1,5 +1,3 @@
-English | [简体中文](tqqq-free-ohlcv-assurance-calibration.zh-CN.md)
-
 # TQQQ Free OHLCV Dual-Source Calibration Boundary
 
 TQQQ's free P1 uses Twelve Data as canonical and Yahoo Finance as verifier. Both may return data successfully while exhibiting minor OHLC differences, which is distinct from service unavailability, missing keys, or insufficient coverage.

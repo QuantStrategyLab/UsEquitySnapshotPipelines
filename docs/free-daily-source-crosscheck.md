@@ -1,5 +1,3 @@
-English | [简体中文](free-daily-source-crosscheck.zh-CN.md)
-
 # Free Daily Source Cross-Check
 
 Free daily shadow validation for SOXL, SOXX, and BOXX uses two independent acquisition paths: Twelve Data's authenticated daily endpoint and the project's existing Yahoo Finance chart download channel. To keep the adjustment basis verifiable, both paths request split-adjusted-only daily bars: Twelve Data sets `adjust=splits`, and Yahoo uses `close` without dividend total-return adjustment. Each produces an independent, immutable daily snapshot before `quant_platform_kit` evaluates multi-source agreement.

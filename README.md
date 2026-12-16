@@ -9,8 +9,6 @@
 - **Consumes**: UsEquityStrategies, QuantStrategyPlugins, MarketSignalSources, QuantPlatformKit.
 - **Must not**: place trades or treat unvalidated artifacts as live-ready.
 
-[Chinese README](README.zh-CN.md)
-
 > Investing involves risk. This project does not provide investment advice and is for education, research, and engineering review only.
 
 ## What this repository is
@@ -88,7 +86,7 @@ All pipeline, research, shadow, and publish entrypoints are available both as st
 - [`docs/mega-cap-leader-rotation-dynamic-validation.md`](docs/mega-cap-leader-rotation-dynamic-validation.md)
 - [`docs/snapshot-ai-audit-automation.md`](docs/snapshot-ai-audit-automation.md)
 - [`docs/tqqq-p3-strategy-performance-contract.md`](docs/tqqq-p3-strategy-performance-contract.md)
-- [`docs/tecl-xlk-optimization-research.md`](docs/tecl-xlk-optimization-research.md) ([简体中文](docs/tecl-xlk-optimization-research.zh-CN.md))
+- [`docs/tecl-xlk-optimization-research.md`](docs/tecl-xlk-optimization-research.md)
 - [`docs/tqqq-validation-and-shadow-policy.md`](docs/tqqq-validation-and-shadow-policy.md)
 
 ## Safety and contribution notes
