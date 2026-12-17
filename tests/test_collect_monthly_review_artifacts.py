@@ -333,3 +333,32 @@ def test_duplicate_profile_artifacts_block_even_after_newest_match(tmp_path):
     gh = FakeGH([run(2), run(1)], {2: pair(2), 1: pair(1) + [artifact(ETF, 1)]})
     assert collect(tmp_path, gh) == 1
     assert gh.downloads == []
+
+
+def test_profile_max_age_days_allows_monthly_russell_while_keeping_etf_strict(tmp_path):
+    gh = FakeGH(
+        [run(2, "2026-05-04T00:00:00Z"), run(1, "2026-04-15T00:00:00Z")],
+        {2: [artifact(ETF, 2)], 1: [artifact(RUSSELL, 1)]},
+    )
+    assert collect(tmp_path, gh, profile_max_age_days={RUSSELL: 35}) == 0
+    report = coverage(tmp_path)
+    assert report["status"] == "COLLECTED"
+    assert report["profile_max_publication_age_days"] == {ETF: 7, RUSSELL: 35}
+    assert all(item["status"] == "COLLECTED" for item in report["profiles"].values())
+    assert "russell_top50_leader_rotation=35d" in (tmp_path / "report/source_coverage.md").read_text()
+
+
+def test_profile_max_age_days_still_rejects_stale_and_invalid_overrides(tmp_path):
+    stale_gh = FakeGH(
+        [run(2, "2026-05-04T00:00:00Z"), run(1, "2026-03-30T00:00:00Z")],
+        {2: [artifact(ETF, 2)], 1: [artifact(RUSSELL, 1)]},
+    )
+    assert collect(tmp_path / "stale", stale_gh, profile_max_age_days={RUSSELL: 35}) == 1
+    assert coverage(tmp_path / "stale")["profiles"][RUSSELL]["status"] == "STALE"
+
+    bad_gh = FakeGH([run(1)], {1: pair(1)})
+    assert collect(tmp_path / "bad_profile", bad_gh, profile_max_age_days={"unknown": 35}) == 1
+    assert coverage(tmp_path / "bad_profile")["status"] == "UNKNOWN"
+    assert load().parse_profile_max_age_days([f"{RUSSELL}=35"]) == {RUSSELL: 35}
+    with pytest.raises(ValueError):
+        load().parse_profile_max_age_days(["invalid"])

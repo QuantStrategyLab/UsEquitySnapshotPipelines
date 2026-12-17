@@ -63,6 +63,7 @@ jobs:
           python scripts/collect_monthly_review_artifacts.py \
             --repo "${GITHUB_REPOSITORY}" \
             --source-run-id "$SOURCE_RUN_ID" \
+            --profile-max-age-days russell_top50_leader_rotation=35 \
             --output-dir data/output/monthly_review_inputs \
             --report-dir data/output/monthly_report_bundle
 
