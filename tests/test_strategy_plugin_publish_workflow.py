@@ -114,7 +114,7 @@ def test_strategy_plugin_dependency_supports_market_regime_control() -> None:
     assert "google-cloud-storage>=2.18" in pyproject
 
     project = tomllib.loads(pyproject)["project"]
-    assert any(item.startswith("ai-gateway-client") for item in project["optional-dependencies"]["ai"])
+    assert "QuantAIService.git@" not in pyproject
     assert not any(item.startswith("ai-gateway-client") or "[ai]" in item for item in project["dependencies"])
 
 
@@ -218,8 +218,9 @@ def test_installed_strategy_plugin_revision_matches_manifest() -> None:
 
 
 @pytest.mark.skipif(
-    importlib.util.find_spec("quant_strategy_plugins") is None,
-    reason="quant_strategy_plugins is retired",
+    importlib.util.find_spec("quant_strategy_plugins") is None
+    or importlib.util.find_spec("ai_gateway_client") is None,
+    reason="quant_strategy_plugins and ai_gateway_client are retired",
 )
 @pytest.mark.parametrize("plugin", ["crisis", "taco"])
 def test_installed_sdk_keeps_plugin_ai_optional_and_advisory(monkeypatch, plugin):

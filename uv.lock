@@ -14,11 +14,6 @@ resolution-markers = [
 ]
 
 [[package]]
-name = "ai-gateway-client"
-version = "0.1.0"
-source = { git = "https://github.com/QuantStrategyLab/QuantAIService.git?rev=65c8bcf432f578f657c12d5dab0e16ebec0bef5a#65c8bcf432f578f657c12d5dab0e16ebec0bef5a" }
-
-[[package]]
 name = "beautifulsoup4"
 version = "4.15.0"
 source = { registry = "https://pypi.org/simple" }
@@ -887,16 +882,12 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-ai = [
-    { name = "ai-gateway-client" },
-]
 test = [
     { name = "pytest" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "ai-gateway-client", marker = "extra == 'ai'", git = "https://github.com/QuantStrategyLab/QuantAIService.git?rev=65c8bcf432f578f657c12d5dab0e16ebec0bef5a" },
     { name = "exchange-calendars", specifier = "==4.13.2" },
     { name = "google-cloud-storage", specifier = ">=2.18" },
     { name = "pandas", specifier = ">=2.0" },
@@ -906,7 +897,7 @@ requires-dist = [
     { name = "us-equity-strategies", git = "https://github.com/QuantStrategyLab/UsEquityStrategies.git?rev=33d8c09a9aa517cde94f36d2f67e526c340ea6e9" },
     { name = "yfinance", specifier = ">=0.2.40" },
 ]
-provides-extras = ["ai", "test"]
+provides-extras = ["test"]
 
 [[package]]
 name = "us-equity-strategies"
