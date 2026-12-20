@@ -449,6 +449,7 @@ jobs:
     needs: market-regime-control
     if: ${{ github.event_name == 'schedule' || inputs.execute_publish == true }}
     runs-on: ubuntu-latest
+    environment: main-credentials
     timeout-minutes: 20
     permissions:
       contents: read
