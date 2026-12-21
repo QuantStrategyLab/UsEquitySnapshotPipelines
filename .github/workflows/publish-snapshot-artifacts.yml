@@ -124,7 +124,7 @@ jobs:
           (github.event_name == 'workflow_dispatch' && inputs.execute_publish == true)
         env:
           GH_TOKEN: ${{ github.token }}
-        uses: QuantStrategyLab/.github/actions/verify-main-ci@16cf1879615971f943de930d092cc22258feb43c
+        uses: QuantStrategyLab/.github/actions/verify-main-ci@be09e9390b5b3ae50a94f7e9e72d2f37b5d51ca6
 
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
