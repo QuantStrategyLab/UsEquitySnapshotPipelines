@@ -6,7 +6,7 @@ import json
 import re
 import sys
 import time
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, time as clock
 from http.client import HTTPException
 from typing import NamedTuple
 from urllib.error import HTTPError
@@ -19,6 +19,8 @@ SESSION_MINUTES = 390
 QUOTE_WINDOW_SECONDS = 60
 _MIN_DELAY = timedelta(minutes=16)
 _MAX_BYTES = 1_000_000
+_RANGE_BYTES = 5_000_000
+_RETRY_DELAYS = (5, 20, 60)
 
 
 class ReadError(Exception):
@@ -71,10 +73,14 @@ def _validate_bar(row: dict) -> int:
     return _timestamp_ns(row["t"])
 
 
-def _quote(row: dict, end: datetime) -> Quote | None:
+def _quote_stamp(row: dict) -> int:
     if not {"t", "bp", "ap"} <= set(row) or not all(_nonnegative(row[k]) for k in ("bp", "ap")):
         raise ReadError("INVALID_QUOTE")
-    age = _epoch_ns(end) - _timestamp_ns(row["t"])
+    return _timestamp_ns(row["t"])
+
+
+def _quote(row: dict, end: datetime) -> Quote | None:
+    age = _epoch_ns(end) - _quote_stamp(row)
     if not 0 <= age <= QUOTE_WINDOW_SECONDS * 10**9:
         raise ReadError("QUOTE_WINDOW")
     # One-sided and crossed books occur in real SIP data and are not tradable.
@@ -83,8 +89,8 @@ def _quote(row: dict, end: datetime) -> Quote | None:
     return Quote(row["bp"], row["ap"], age / 10**9)
 
 
-def _page(raw: bytes, symbol: str, kind: str) -> tuple[list[dict], str | None]:
-    if len(raw) > _MAX_BYTES:
+def _page(raw: bytes, symbol: str, kind: str, limit: int = _MAX_BYTES) -> tuple[list[dict], str | None]:
+    if len(raw) > limit:
         raise ReadError("RESPONSE_TOO_LARGE")
     try:
         data = json.loads(raw)
@@ -102,7 +108,7 @@ def _page(raw: bytes, symbol: str, kind: str) -> tuple[list[dict], str | None]:
 
 
 class Alpaca:
-    def __init__(self, config: dict, env):
+    def __init__(self, config: dict, env, *, study=False):
         if config["primary"] != {"provider": "alpaca", "feed": "sip"} or config["price_basis"] != "raw_unadjusted":
             raise ReadError("INVALID_SOURCE")
         self._url = config["provider_options"]["alpaca"]["base_url"]
@@ -116,6 +122,8 @@ class Alpaca:
             raise ReadError("MISSING_CREDENTIALS")
         self._opener = build_opener(ProxyHandler({}), NoRedirect())
         self.request_count = 0
+        self.retry_count = 0
+        self._delays = _RETRY_DELAYS if study else ()
         self._next_request = 0.0
 
     def _get(self, symbol: str, kind: str, start: datetime, end: datetime, **params):
@@ -125,22 +133,92 @@ class Alpaca:
             raise ReadError("SIP_TOO_RECENT")
         query = urlencode(dict(start=start.isoformat(), end=end.isoformat(), feed="sip", **params))
         request = Request(f"{self._url}/v2/stocks/{symbol}/{kind}?{query}", headers=self._headers)
+        limit = _RANGE_BYTES if params.get("limit") == 10_000 else _MAX_BYTES
+        for attempt in range(len(self._delays) + 1):
+            try:
+                raw = self._read(request, limit)
+                return _page(raw, symbol, kind, limit)
+            except HTTPError as exc:
+                exc.close()
+                code = f"HTTP_{exc.code}"
+                if exc.code != 429 and not 500 <= exc.code < 600:
+                    raise ReadError(code) from None
+            except (HTTPException, OSError):
+                code = "TRANSPORT_ERROR"
+            except ValueError:
+                raise ReadError("TRANSPORT_ERROR") from None
+            if attempt == len(self._delays):
+                raise ReadError(code)
+            time.sleep(self._delays[attempt])
+            self.retry_count += 1
+
+    def _read(self, request, limit):
         wait = self._next_request - time.monotonic()
         if wait > 0:
             time.sleep(wait)
         self._next_request = time.monotonic() + 0.35  # At most 172 starts per minute, including pages.
         self.request_count += 1
-        try:
-            with self._opener.open(request, timeout=30) as response:
-                if response.status != 200:
-                    raise ReadError("HTTP_ERROR")
-                raw = response.read(_MAX_BYTES + 1)
-        except HTTPError as exc:
-            exc.close()
-            raise ReadError(f"HTTP_{exc.code}") from None
-        except (HTTPException, OSError, ValueError):
-            raise ReadError("TRANSPORT_ERROR") from None
-        return _page(raw, symbol, kind)
+        with self._opener.open(request, timeout=30) as response:
+            if response.status != 200:
+                raise ReadError("HTTP_ERROR")
+            return response.read(limit + 1)
+
+    def _pages(self, symbol, kind, start, end, **params):
+        seen = set()
+        while True:
+            rows, token = self._get(symbol, kind, start, end, **params)
+            if len(rows) > params["limit"]:
+                raise ReadError("INVALID_RESPONSE")
+            yield from rows
+            if token is None:
+                return
+            if token in seen or len(seen) >= 10_000:
+                raise ReadError("INVALID_PAGINATION")
+            seen.add(token)
+            params["page_token"] = token
+
+    def bar_sessions(self, symbol: str, first: date, last: date, adjustment: str = "raw"):
+        """Yield regular bars keyed by minute since 09:30, one New York date at a time."""
+        if adjustment not in ("raw", "split") or first > last:
+            raise ReadError("INVALID_RANGE")
+        start = datetime.combine(first, clock(9, 30), NEW_YORK).astimezone(UTC)
+        end = datetime.combine(last, clock(16), NEW_YORK).astimezone(UTC) - timedelta(microseconds=1)
+        previous, final = _epoch_ns(start) - 1, _epoch_ns(end)
+        params = dict(timeframe="1Min", adjustment=adjustment, sort="asc", limit=10_000)
+        day, bars = None, {}
+        for row in self._pages(symbol, "bars", start, end, **params):
+            stamp = _validate_bar(row)
+            if stamp % (60 * 10**9) or not previous < stamp <= final:
+                raise ReadError("BAR_WINDOW_OR_ORDER")
+            previous = stamp
+            local = datetime.fromtimestamp(stamp // 10**9, NEW_YORK)
+            minute = local.hour * 60 + local.minute - 570
+            if not 0 <= minute < SESSION_MINUTES:
+                continue
+            if bars and day != local.date():
+                yield day, bars
+                bars = {}
+            day = local.date()
+            bars[minute] = row
+        if bars:
+            yield day, bars
+
+    def last_usable_bid(self, symbol: str, instant: datetime, entry: Quote) -> float | None:
+        """Search backwards after the actual entry quote, only for a failed final exit."""
+        end = datetime.combine(instant.date(), clock(16), NEW_YORK).astimezone(UTC)
+        start = instant.astimezone(UTC) - timedelta(seconds=QUOTE_WINDOW_SECONDS)
+        after = _epoch_ns(instant) - round(entry.age_seconds * 10**9)
+        lower, previous = _epoch_ns(start), _epoch_ns(end)
+        for row in self._pages(symbol, "quotes", start, end, sort="desc", limit=1000):
+            stamp = _quote_stamp(row)
+            if not lower <= stamp <= previous:
+                raise ReadError("QUOTE_WINDOW")
+            if stamp <= after:
+                return None
+            if 0 < row["bp"] <= row["ap"]:
+                return row["bp"]
+            previous = stamp
+        return None
 
     def minute_bars(self, symbol: str, day: date) -> list[dict]:
         """Return minute-open bars for a regular 09:30 to 16:00 New York session."""
