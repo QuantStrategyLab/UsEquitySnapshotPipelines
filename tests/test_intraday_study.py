@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import HTTPSHandler
 from urllib.response import addinfourl
 
+import exchange_calendars as xcals
 import pytest
 
 from scripts import run_intraday_study as study
@@ -18,7 +19,7 @@ from market_data import alpaca
 ENV = {"ALPACA_API_KEY_ID": "example-id", "ALPACA_API_SECRET_KEY": "example-value"}
 DAY = date(2016, 3, 15)
 AT = datetime(2016, 3, 15, 14, 0, 5, tzinfo=UTC)
-NOW = datetime(2030, 1, 1, tzinfo=UTC)
+NOW = datetime(2027, 6, 1, tzinfo=UTC)
 
 
 class FixedTime(datetime):
@@ -511,3 +512,26 @@ def test_study_preserves_completed_bar_coverage_when_page_fails(http, capsys):
     assert result["coverage"]["QQQ"]["sessions_read"] == 1
     assert "results" not in result and result["retry_count"] == 0
     assert capsys.readouterr() == ("", "")
+
+
+def test_early_closes_match_the_exchange_calendar():
+    calendar = xcals.get_calendar("XNYS", start="2016-01-01", end="2027-12-31")
+    assert alpaca.EARLY_CLOSES == {day.date() for day in calendar.early_closes}
+    assert {calendar.closes[day] - calendar.opens[day] for day in calendar.early_closes} == {timedelta(minutes=210)}
+
+
+def test_after_hours_bars_do_not_complete_an_early_close(resilient, http):
+    # 2018-11-23 closed at 13:00, yet QQQ keeps printing until 17:00.
+    start = datetime(2018, 11, 23, 14, 30, tzinfo=UTC)
+    rows = [bar((start + timedelta(minutes=m)).isoformat(), c=834561 if m < 210 else 834563) for m in range(390)]
+    http.replies.append(response(page(*rows)))
+    ((day, bars),) = resilient.bar_sessions("QQQ", date(2018, 11, 23), date(2018, 11, 23), adjustment="split")
+    item = study.session(bars)
+    assert max(bars) == 209 and not item.full and item.close == 834561
+
+
+@pytest.mark.parametrize("first, last", [("2015-12-31", "2016-01-05"), ("2027-12-30", "2028-01-03")])
+def test_range_without_a_known_calendar_is_refused(resilient, http, first, last):
+    with pytest.raises(alpaca.ReadError, match="CALENDAR_RANGE"):
+        list(resilient.bar_sessions("QQQ", date.fromisoformat(first), date.fromisoformat(last)))
+    assert not http.requests
