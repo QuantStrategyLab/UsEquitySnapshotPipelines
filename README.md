@@ -80,6 +80,7 @@ All pipeline, research, shadow, and publish entrypoints are available both as st
 - [`docs/crisis-response-research-roadmap.md`](docs/crisis-response-research-roadmap.md)
 - [`docs/crisis-response-v1.md`](docs/crisis-response-v1.md)
 - [`docs/global-etf-rotation-snapshot-management.md`](docs/global-etf-rotation-snapshot-management.md)
+- [`docs/intraday-market-data.md`](docs/intraday-market-data.md)
 - [`docs/leveraged-strategy-candidate-research.md`](docs/leveraged-strategy-candidate-research.md)
 - [`docs/live-strategy-health-report.md`](docs/live-strategy-health-report.md)
 - [`docs/live-strategy-optimization-feedback.md`](docs/live-strategy-optimization-feedback.md)
