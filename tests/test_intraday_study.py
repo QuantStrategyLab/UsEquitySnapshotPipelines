@@ -363,3 +363,151 @@ def test_cloud_guard(monkeypatch, http):
     with pytest.raises(SystemExit, match="CLOUD_ONLY"):
         study.main()
     assert not http.requests
+
+
+@pytest.fixture
+def resilient():
+    return alpaca.Alpaca(json.loads(study.CONFIG.read_text()), ENV, study=True)
+
+
+@pytest.mark.parametrize("adjustment", ["raw", "split"])
+def test_range_pages_cross_dst_and_filter_extended_hours(reader, http, adjustment):
+    first, last = date(2021, 3, 12), date(2021, 3, 15)
+    rows = [bar(f"2021-03-12T{t}:00Z") for t in ("14:30", "20:59", "21:00")]
+    rows += [bar(f"2021-03-15T{t}:00Z") for t in ("13:29", "13:30", "19:59")]
+    http.replies.extend([response(page(rows[0], token="next")), response(page(*rows[1:]))])
+    assert list(reader.bar_sessions("QQQ", first, last, adjustment)) == [
+        (first, {0: rows[0], 389: rows[1]}),
+        (last, {0: rows[4], 389: rows[5]}),
+    ]
+    assert params(http.requests[-1]) == {
+        "start": "2021-03-12T14:30:00+00:00",
+        "end": "2021-03-15T19:59:59.999999+00:00",
+        "adjustment": adjustment,
+        "timeframe": "1Min",
+        "limit": "10000",
+        "feed": "sip",
+        "sort": "asc",
+        "page_token": "next",
+    }
+
+
+def test_range_rejects_repeat_or_bad_adjustment(resilient, http):
+    with pytest.raises(alpaca.ReadError, match="INVALID_RANGE"):
+        list(resilient.bar_sessions("QQQ", DAY, DAY, "all"))
+    http.replies.extend([response(page(bar(), token="a")), response(page(bar()))])
+    with pytest.raises(alpaca.ReadError, match="BAR_WINDOW_OR_ORDER"):
+        list(resilient.bar_sessions("QQQ", DAY, DAY))
+    assert resilient.retry_count == 0
+
+
+@pytest.mark.parametrize("status", [401, 403, 404, 302])
+def test_study_fatal_http_has_no_retry(resilient, http, status):
+    http.replies.append(response(ENV, status))
+    with pytest.raises(alpaca.ReadError, match=f"HTTP_{status}"):
+        resilient.last_quote("QQQ", AT)
+    assert resilient.retry_count == 0 and resilient.request_count == 1
+
+
+def test_retry_limit_and_delays(resilient, http):
+    http.replies.extend(response(ENV, status) for status in [429, 500, 503, 502])
+    with pytest.raises(alpaca.ReadError, match="HTTP_502"):
+        resilient.last_quote("QQQ", AT)
+    assert http.starts == [0, 5, 25, 85]
+    assert resilient.request_count == 4 and resilient.retry_count == 3
+
+
+def test_transport_retry_and_no_retry_for_malformed(resilient, http, monkeypatch):
+    opened = resilient._opener.open
+
+    def flaky(*args, **kwargs):
+        if resilient.request_count == 1:
+            raise TimeoutError(str(ENV))
+        return opened(*args, **kwargs)
+
+    monkeypatch.setattr(resilient._opener, "open", flaky)
+    http.replies.extend([response(page(quote(), kind="quotes")), response(b"bad")])
+    assert resilient.last_quote("QQQ", AT).bid == quote()["bp"]
+    with pytest.raises(alpaca.ReadError, match="INVALID_JSON"):
+        resilient.last_quote("QQQ", AT)
+    assert resilient.request_count == 3 and resilient.retry_count == 1
+    assert http.starts[0] == 5
+
+
+@pytest.mark.parametrize("ns, expected", [(789, None), (790, 1234376.55)])
+def test_final_bid_search_strictly_after_entry(resilient, http, ns, expected):
+    http.replies.extend(
+        [
+            response(page(quote("2016-03-15T19:55:00Z", bp=0), kind="quotes", token="more")),
+            response(page(quote(f"2016-03-15T14:00:04.123456{ns}Z"), kind="quotes")),
+        ]
+    )
+    entry = alpaca.Quote(1, 2, 0.876543211)
+    assert resilient.last_usable_bid("QQQ", AT.astimezone(alpaca.NEW_YORK), entry) == expected
+    assert params(http.requests[-1])["end"] == "2016-03-15T20:00:00+00:00"
+    assert params(http.requests[-1])["sort"] == "desc"
+
+
+def _study_pages(signal, long):
+    rows = []
+    for i in range(17 if signal == "QQQ" else 16):
+        start = datetime(2016, 3, 15, 13, 30, tzinfo=UTC) + timedelta(days=i)
+        for minute in range(390 if i < 16 else 210):
+            stamp = (start + timedelta(minutes=minute)).isoformat()
+            spike = i >= 14 and minute == 29
+            rows.append(bar(stamp, o=834562, c=834563 if spike else 834562))
+    yield response(page(*rows, symbol=signal))
+    for day in (29, 30):
+        for delay in (5, 60):
+            for minute in (0, 30):
+                stamp = (datetime(2016, 3, day, 14, minute, tzinfo=UTC) + timedelta(seconds=delay)).isoformat()
+                yield response(page(quote(stamp), kind="quotes", symbol=long))
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_study_cli_aggregate_only_and_no_partial_performance(monkeypatch, tmp_path, capsys, http, failure):
+    monkeypatch.chdir(tmp_path)
+    for key, value in {**ENV, "GITHUB_ACTIONS": "true", "RUNNER_OS": "Linux", "GITHUB_REF": "refs/heads/main"}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(sys, "argv", ["run_intraday_study.py", "--mode", "study"])
+    http.replies.append(response(ENV, 429))
+    qqq, soxx = list(_study_pages("QQQ", "TQQQ")), list(_study_pages("SOXX", "SOXL"))
+    # Both bar histories come first, then the quotes pair by pair.
+    http.replies.extend([qqq[0], soxx[0], *qqq[1:]])
+    http.replies.extend([response([ENV, bar(), quote()], 403)] if failure else soxx[1:])
+    assert study.main() == int(failure)
+    output = Path("intraday-summary.json").read_text()
+    out, err = capsys.readouterr()
+    for private in (*ENV.values(), "1234376", "1234623", "83456", "953287", "918273", "2016-03-29", "14:00:05"):
+        assert private not in output + out + err
+    assert err == ""
+    result = json.loads(output)
+    assert result["coverage"]["QQQ"]["used"] == 2
+    assert result["coverage"]["QQQ"]["warmup"] == 14
+    assert result["end"] == "2016-03-30"
+    assert result["retry_count"] == 1 and result["request_count"] == len(http.requests)
+    assert params(http.requests[0])["adjustment"] == params(http.requests[2])["adjustment"] == "split"
+    assert out == "QQQ 2016 sessions=2 requests=11\n" + ("" if failure else "SOXX 2016 sessions=2 requests=19\n")
+    if failure:
+        assert result["error_code"] == "HTTP_403" and "results" not in result
+        assert "cagr" not in output and "sharpe" not in output
+    else:
+        assert result["status"] == "ok"
+        for record in result["results"].values():
+            assert record["trades"] == 2 and record["verdict"] == "FAIL"
+            assert len(record["criteria"]) == 8
+            assert record["statistics"]["base"]["years"]["2016"] < 0
+
+
+def test_study_preserves_completed_bar_coverage_when_page_fails(http, capsys):
+    http.replies.extend(
+        [
+            response(page(bar(), bar("2016-03-16T13:30:00Z"), token="next")),
+            response(b"bad" + json.dumps(ENV).encode()),
+        ]
+    )
+    result = study.study(ENV)
+    assert result["error_code"] == "INVALID_JSON"
+    assert result["coverage"]["QQQ"]["sessions_read"] == 1
+    assert "results" not in result and result["retry_count"] == 0
+    assert capsys.readouterr() == ("", "")
