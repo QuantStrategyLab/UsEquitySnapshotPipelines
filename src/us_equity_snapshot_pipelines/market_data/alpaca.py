@@ -21,6 +21,17 @@ _MIN_DELAY = timedelta(minutes=16)
 _MAX_BYTES = 1_000_000
 _RANGE_BYTES = 5_000_000
 _RETRY_DELAYS = (5, 20, 60)
+# NYSE days that end at 13:00. Extended-hours bars continue after that, so bar
+# coverage cannot reveal them. A test compares this list with the XNYS calendar.
+EARLY_CLOSES = frozenset(
+    date.fromisoformat(day)
+    for day in (
+        "2016-11-25 2017-07-03 2017-11-24 2018-07-03 2018-11-23 2018-12-24 2019-07-03 2019-11-29 2019-12-24 "
+        "2020-11-27 2020-12-24 2021-11-26 2022-11-25 2023-07-03 2023-11-24 2024-07-03 2024-11-29 2024-12-24 "
+        "2025-07-03 2025-11-28 2025-12-24 2026-11-27 2026-12-24 2027-11-26"
+    ).split()
+)
+_CALENDAR_YEARS = range(2016, 2028)
 
 
 class ReadError(Exception):
@@ -181,6 +192,8 @@ class Alpaca:
         """Yield regular bars keyed by minute since 09:30, one New York date at a time."""
         if adjustment not in ("raw", "split") or first > last:
             raise ReadError("INVALID_RANGE")
+        if first.year not in _CALENDAR_YEARS or last.year not in _CALENDAR_YEARS:
+            raise ReadError("CALENDAR_RANGE")
         start = datetime.combine(first, clock(9, 30), NEW_YORK).astimezone(UTC)
         end = datetime.combine(last, clock(16), NEW_YORK).astimezone(UTC) - timedelta(microseconds=1)
         previous, final = _epoch_ns(start) - 1, _epoch_ns(end)
@@ -193,7 +206,7 @@ class Alpaca:
             previous = stamp
             local = datetime.fromtimestamp(stamp // 10**9, NEW_YORK)
             minute = local.hour * 60 + local.minute - 570
-            if not 0 <= minute < SESSION_MINUTES:
+            if not 0 <= minute < (210 if local.date() in EARLY_CLOSES else SESSION_MINUTES):
                 continue
             if bars and day != local.date():
                 yield day, bars

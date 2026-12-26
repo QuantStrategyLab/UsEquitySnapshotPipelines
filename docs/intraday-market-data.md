@@ -19,7 +19,8 @@ and median and maximum full spread in midpoint basis points by symbol and year.
 
 Select `study` for the frozen noise-area rule from January 4, 2016 through
 the last full session at least two New York calendar days old. Signal bars use
-split adjustment. QQQ needs at least 380 bars including 15:59. Each signal needs
+split adjustment. Days with a 13:00 close end there and are not traded.
+QQQ needs at least 380 bars including 15:59. Each signal needs
 an opening bar by 09:34. Missing minutes carry the last close, initially the
 first open. Even dropped days supply the next previous close.
 
