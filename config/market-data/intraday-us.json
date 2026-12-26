@@ -1,0 +1,19 @@
+{
+  "schema_version": "qsl.market_data_config.v1",
+  "purpose": "research",
+  "instrument_ids": ["QQQ", "TQQQ", "SQQQ", "SOXX", "SOXL", "SOXS"],
+  "price_basis": "raw_unadjusted",
+  "primary": {"provider": "alpaca", "feed": "sip"},
+  "provider_options": {"alpaca": {"base_url": "https://data.alpaca.markets"}},
+  "market_timezone": "America/New_York",
+  "session_scope": "regular",
+  "validation": {
+    "expected_sessions": [
+      "2016-03-15", "2016-03-16", "2016-03-17",
+      "2021-03-16", "2021-03-17", "2021-03-18",
+      "2026-12-15", "2026-12-16", "2026-12-17"
+    ],
+    "max_age_seconds": 60
+  },
+  "quote_times": ["10:00:05", "12:00:05", "15:30:05"]
+}

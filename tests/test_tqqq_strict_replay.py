@@ -97,7 +97,7 @@ def test_qqq_to_qqqm_splice_rebases_price_levels_without_jump():
     assert rets.iloc[2] == pytest.approx(0.01)
 
 
-def test_mandate_gates_data_access(tmp_path):
+def test_mandate_gates_data_access(tmp_path, monkeypatch):
     mandate = ROOT / study.MANDATE_PATH
     assert study.verify_mandate(mandate, "2026-11-25", now=pd.Timestamp("2026-11-27", tz="UTC"))["scope"]["no_live"]
     for end, now in (("2026-12-15", "2026-11-27"), ("2026-11-25", "2027-01-01")):
@@ -114,12 +114,16 @@ def test_mandate_gates_data_access(tmp_path):
         check=False, capture_output=True, text=True, cwd=ROOT,
     )
     assert "rejected: end_date" in entry.stderr + entry.stdout
-    env = {k: v for k, v in __import__("os").environ.items() if k not in ("GITHUB_ACTIONS", "GITHUB_REF")}
-    local = subprocess.run(
-        [sys.executable, "-m", study.STUDY_ID, "--end-date", "2026-11-25", "--output-dir", str(tmp_path / "o")],
-        check=False, capture_output=True, text=True, cwd=ROOT, env=env,
-    )
-    assert "only in the reviewed workflow on main" in local.stderr + local.stdout
+    # The cloud guard must hold on its own, whatever the mandate's expiry date.
+    def no_download(*_args, **_kwargs):
+        raise AssertionError("provider access before the cloud guard")
+
+    monkeypatch.setattr("us_equity_snapshot_pipelines.yfinance_prices.download_price_history", no_download)
+    monkeypatch.setattr(study, "verify_mandate", lambda *_args, **_kwargs: None)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("GITHUB_REF", raising=False)
+    with pytest.raises(SystemExit, match="only in the reviewed workflow on main"):
+        study.main(["--end-date", "2026-11-25", "--output-dir", str(tmp_path / "o")])
 
 
 def test_missing_session_stops_study_for_tqqq_and_qqqm():
