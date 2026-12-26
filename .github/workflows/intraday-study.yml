@@ -1,0 +1,46 @@
+name: Intraday market data study
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Check historical SIP access
+        required: true
+        type: choice
+        default: probe
+        options:
+          - probe
+
+permissions:
+  contents: read
+
+concurrency:
+  group: intraday-study
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main' && inputs.mode == 'probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: market-data-nonlive
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Probe historical bars and quotes
+        env:
+          ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
+          ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
+        run: python scripts/run_intraday_study.py --mode probe
+      - name: Upload aggregate statistics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: intraday-summary
+          path: intraday-summary.json
+          if-no-files-found: error
+          retention-days: 14
